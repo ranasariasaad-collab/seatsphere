@@ -6,7 +6,7 @@ html,body{margin:0;color:#f8fafb;background:var(--ink);height:100%;height:100dvh
 [hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 button,a,input,select{font:inherit;color:inherit}button,a{touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:none;padding:0;min-width:0;border:none;font-weight:750;transition:color .18s,background .18s,border-color .18s,transform .18s}
-button:hover:not(:disabled){color:var(--lime)}button:active:not(:disabled){transform:scale(.97)}
+button:hover:not(:disabled){color:var(--lime)}button:active:not(:disabled):not(.pin){transform:scale(.97)}
 button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .icon{width:18px;height:18px;display:inline-block;flex-shrink:0;vertical-align:middle}
 a{color:var(--lime);font-weight:800;text-decoration:none}a:hover{text-decoration:underline}
@@ -54,7 +54,8 @@ h1{font:700 clamp(38px,4.3vw,74px)/.99 Barlow,sans-serif;letter-spacing:-.02em;t
 #vip small{color:#ffda90}#vip .icon{width:21px;height:21px}
 #list{margin-left:7px}
 .pin{position:fixed;top:0;left:0;font-size:11px;gap:6px;padding:7px 11px;border-radius:10px;z-index:2;will-change:transform}
-.pin:active:not(:disabled){scale:.97}.pin .icon{width:15px;height:15px}.pin:after{content:'';position:absolute;top:100%;left:50%;height:10px;width:2px;background:inherit}
+.pin:active:not(:disabled){filter:brightness(1.14)}.pin .icon{width:15px;height:15px}.pin:after{content:'';position:absolute;top:100%;left:50%;height:10px;width:2px;background:inherit}
+@media(pointer:coarse){.pin{min-height:38px;min-width:38px;justify-content:center}}
 .vipPin{background:var(--gold);color:#312008!important;border:1px solid #fff09b;box-shadow:0 0 18px #ffa41975}
 .pressPin{color:#e5eef6;border-color:#ffffff45;background:#101927ec}
 #tag{position:fixed;z-index:5;border-radius:10px;padding:8px 12px;font-size:12px;pointer-events:none}

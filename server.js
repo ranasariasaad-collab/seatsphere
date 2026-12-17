@@ -27,8 +27,18 @@ const sections=st=>rawSections(st).map(sec=>{
  return {...sec,rowPrices}
 });
 const seatPrice=(sc,r)=>sc.rowPrices[r];
-const hash=s=>{let x=2166136261;for(const c of s)x=Math.imul(x^c.charCodeAt(0),16777619);return(x>>>0)/4294967296};
-const taken=async(sid,date,i)=>{const t=new Set,[R,C]=dims(i);if(DEMO)for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(hash(`${sid}${date}${i}${r}${c}`)<.2)t.add(r+'-'+c);
+// Pick a stable fifth of each demo section. Adjacent seat numbers must not sell out a whole block.
+const taken=async(sid,date,i)=>{const t=new Set,[R,C]=dims(i);
+ if(DEMO){
+  const seats=Array.from({length:R*C},(_,n)=>Math.floor(n/C)+'-'+n%C);
+  let seed;
+  for(let n=0;n<Math.round(R*C/5);n++){
+   if(n%32===0)seed=crypto.createHash('sha256').update([sid,date,i,n].join('|')).digest();
+   const j=n+Math.floor(seed[n%32]/256*(seats.length-n));
+   [seats[n],seats[j]]=[seats[j],seats[n]];
+   t.add(seats[n]);
+  }
+ }
  (await Q('SELECT seat FROM seats WHERE stadium=? AND event_date=? AND sec=?',[sid,date,i])).forEach(x=>t.add(x.seat));return t};
 const find=id=>stadiums.find(s=>s.id===id),okDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))&&d>=new Date().toISOString().slice(0,10);
 const newId=()=>Date.now().toString(36)+crypto.randomBytes(3).toString('hex');
