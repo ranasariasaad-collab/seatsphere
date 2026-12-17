@@ -106,6 +106,8 @@ const selected=()=>[...S.sel].map(id=>{const [r,c]=id.split('-').map(Number);ret
 const total=()=>selected().reduce((n,x)=>n+x.price,0);
 function drawSeats(initial=false){
  const s=S.ev.sections[S.sec],[rows,cols]=dimOf(s.i),vip=s.t===2;
+ const soldOut=S.taken.size===rows*cols;
+ if(soldOut)previewOnly=true;
  const prevScroll=$('#seatScroll')?.scrollTop||0;
  seatPanel.className=vip?'premium':'';
  let html='<div class="seatHead"><div class="sport">'+(vip?icon('crown'):'')+esc(s.name)+' · '+s.no+'</div><h2>Choose your seats</h2><small>'+esc(S.st.name)+' · '+shortDate(S.date)+'</small><div class="tabs"><button id="choose" aria-pressed="'+!previewOnly+'">'+icon('ticket')+'Choose tickets</button><button id="inspect" aria-pressed="'+previewOnly+'">'+icon('eye')+'Preview only</button></div></div>';
@@ -122,9 +124,22 @@ function drawSeats(initial=false){
  html+='</div><div class="pitch">'+(S.st.sport==='cricket'?'Cricket pitch':'Football pitch')+'</div><p class="help">'+(previewOnly?'Look around any seat without changing your tickets.':vip?'Premium seats in the gold middle tier.':'Front rows cost more. Choose up to 8 seats.')+'</p></div>';
  html+='<div class="buyBar">'+(S.sel.size?'<div class="chips">'+selected().map(x=>'<button data-remove="'+x.id+'" aria-label="Remove '+x.label+'">'+x.label+icon('close')+'</button>').join('')+'</div>':'')+'<div class="buyLine"><span><small>'+S.sel.size+' seat'+(S.sel.size===1?'':'s')+'</small><strong>'+money(total())+'</strong></span><button class="cta" id="buy" '+(!S.sel.size?'disabled':'')+'>Continue '+icon('right')+'</button></div></div>';
  seatPanel.innerHTML=html;$('#seatScroll').scrollTop=initial?0:prevScroll;
+ if(soldOut){
+  $('.seatHead h2').textContent='Preview seats';
+  $('#choose').disabled=true;
+  $('#choose').textContent='Section sold out';
+  $('.buyBar').innerHTML='<div class="buyLine"><span><small>Section '+s.no+'</small><strong>Sold out</strong></span><button class="cta" id="otherStand">Other stands '+icon('right')+'</button></div>';
+ }
 }
 seatPanel.onclick=e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(b.id==='otherStand'){
+  const s=S.ev.sections[S.sec];
+  backAll();showSections(s.t);
+  const current=$('#stands [data-i="'+s.i+'"]');
+  if(current){current.disabled=true;current.querySelector('b').textContent='Sold out'}
+  return
+ }
  if(b.id==='buy'){if(S.sel.size)checkout();return}
  if(b.id==='inspect'||b.id==='choose'){previewOnly=b.id==='inspect';drawSeats();return}
  if(b.dataset.remove){S.sel.delete(b.dataset.remove);drawSeats();return}
