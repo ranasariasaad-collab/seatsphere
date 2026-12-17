@@ -99,6 +99,7 @@ async function selectSec(i){
 }
 function staleRequest(token){return token!==seatRequest}
 function backAll(){
+ if(locator){locator.destroy();locator=null}
  if(!modal.hidden)return;mediaView=false;document.body.classList.remove('media');preview=null;hov=null;S.sec=null;S.mode='orbit';S.sel.clear();seatPanel.hidden=true;
  setChairs(false);updateAppearance();paint();resetOrbit(false)
 }
@@ -124,6 +125,7 @@ function drawSeats(initial=false){
  html+='</div><div class="pitch">'+(S.st.sport==='cricket'?'Cricket pitch':'Football pitch')+'</div><p class="help">'+(previewOnly?'Look around any seat without changing your tickets.':vip?'Premium seats in the gold middle tier.':'Front rows cost more. Choose up to 8 seats.')+'</p></div>';
  html+='<div class="buyBar">'+(S.sel.size?'<div class="chips">'+selected().map(x=>'<button data-remove="'+x.id+'" aria-label="Remove '+x.label+'">'+x.label+icon('close')+'</button>').join('')+'</div>':'')+'<div class="buyLine"><span><small>'+S.sel.size+' seat'+(S.sel.size===1?'':'s')+'</small><strong>'+money(total())+'</strong></span><button class="cta" id="buy" '+(!S.sel.size?'disabled':'')+'>Continue '+icon('right')+'</button></div></div>';
  seatPanel.innerHTML=html;$('#seatScroll').scrollTop=initial?0:prevScroll;
+ showLocator(s);
  if(soldOut){
   $('.seatHead h2').textContent='Preview seats';
   $('#choose').disabled=true;
@@ -159,6 +161,42 @@ function acct(){
 }
 document.addEventListener('click',e=>{if($('#profileMenu')&&!e.target.closest('#profile')){$('#profileMenu').hidden=true;$('#profile').setAttribute('aria-expanded','false')}});
 async function me(){if(T)try{S.user=(await api('/me')).user}catch{T=null}acct()}
+let identityScript;
+async function googleButton(token,done){
+ const active=()=>token===authRequest&&!!$('#authForm');
+ try{
+  const {clientId}=await api('/google');
+  if(!clientId||!active())return;
+  if(!identityScript)identityScript=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src='https://accounts.google.com/gsi/client';script.async=true;
+   script.onload=resolve;script.onerror=()=>{identityScript=null;reject(Error())};
+   document.head.append(script)
+  });
+  await identityScript;if(!active())return;
+  const host=document.createElement('div');host.style.cssText='display:grid;justify-content:center;margin:14px auto 0';
+  $('#authForm').after(host);
+  const finish=async(credential,password)=>{
+   if(!active())return;
+   try{
+    const j=await api('/google',{method:'POST',body:{credential,password}});
+    if(!active())return;
+    if(j.link){
+     host.remove();$('.authLinks').hidden=true;
+     $('#dialogTitle').textContent='Link your Google account';
+     $('#authForm').previousElementSibling.textContent='Enter your SeatSphere password once to link '+j.email+' and keep your tickets.';
+     $('#authForm').innerHTML='<label>SeatSphere password<input type="password" id="linkPassword" autocomplete="current-password" required></label><p id="er" role="alert"></p><button class="cta">Link and sign in</button>';
+     $('#authForm').onsubmit=e=>{e.preventDefault();finish(credential,$('#linkPassword').value)};
+     $('#linkPassword').focus();return
+    }
+    T=j.token;try{localStorage.setItem('t',T)}catch{}S.user=j.user;acct();dismiss();if(done)done()
+   }catch(e){if(active())$('#er').textContent=e.message}
+  };
+  google.accounts.id.initialize({client_id:clientId,callback:r=>finish(r.credential),auto_select:false});
+  google.accounts.id.renderButton(host,{theme:'outline',size:'large',text:'continue_with',width:Math.min(364,$('#authForm').clientWidth)})
+ }catch{if(active())$('#er').textContent='Google sign-in could not load. Use email instead.'}
+}
+
 let authRequest=0;
 function authForm(mode,done,mobile=false,phone='',hint=''){
  const login=mode==='login',token=++authRequest;
@@ -170,7 +208,7 @@ function authForm(mode,done,mobile=false,phone='',hint=''){
  '<p class="muted">'+(mobile?(phone?'Check messages for '+esc(phone):'We’ll send a verification code by SMS, if available.'):login?'Log in to manage your tickets.':'Choose seats and keep your tickets together.')+'</p><form id="authForm">'+(mobile?mobileFields:emailFields)+'<p id="er" role="alert"></p><button class="cta" id="go">'+(mobile?(phone?'Verify code':'Send code'):login?'Log in':'Sign up')+icon('right')+'</button></form><div class="authLinks">'+(login&&!mobile?'<div>New here? '+link('sw','Sign up')+'</div>':'')+(mobile?(phone?link('rs','Resend code'):'')+link('emailLink','Use email instead'):link('so',icon('phone')+'Use mobile number'))+'</div>','auth');
  const hero=document.createElement('div');hero.className='story';
  hero.innerHTML=$('.brand').outerHTML+'<div><span>SEATSPHERE &nbsp;/&nbsp; 3D TICKETING</span><h3>See the view.<br>Pick your seat.</h3></div>';
- mc.prepend(hero);
+ mc.prepend(hero);if(!mobile)googleButton(token,done);
  if(G){try{R.render(sc,cam);hero.style.backgroundImage='linear-gradient(180deg,#040910b8,transparent 35%,#0309120a 50%,#030914f5),url('+cv.toDataURL('image/jpeg',.91)+')'}catch{}}
  const action=(id,fn)=>{const a=$(id);if(a)a.onclick=e=>{e.preventDefault();fn()}};
  action('#sw',()=>authForm('signup',done));action('#so',()=>authForm(mode,done,true));action('#emailLink',()=>authForm(mode,done));

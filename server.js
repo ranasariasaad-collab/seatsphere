@@ -11,6 +11,7 @@ else{const f=process.env.DB_FILE||path.join(__dirname,'seatsphere.db');let D;try
  Q=async(s,p=[])=>/^\s*select/i.test(s)?D.prepare(s).all(...p):(D.prepare(s).run(...p),[])}
 const init=async()=>{for(const s of[
  'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE,phone TEXT UNIQUE,hash TEXT)',
+ 'CREATE TABLE IF NOT EXISTS google_accounts(subject TEXT PRIMARY KEY,uid TEXT UNIQUE NOT NULL REFERENCES users(id))',
  'CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,stadium TEXT NOT NULL,stadium_name TEXT,addr TEXT,event_date TEXT NOT NULL,sec INTEGER NOT NULL,sec_name TEXT,seats TEXT NOT NULL,total INTEGER NOT NULL,method TEXT,last4 TEXT,booked_at TEXT)',
  'CREATE TABLE IF NOT EXISTS seats(stadium TEXT,event_date TEXT,sec INTEGER,seat TEXT,booking_id TEXT,PRIMARY KEY(stadium,event_date,sec,seat))']) await Q(s)};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -51,6 +52,35 @@ const shape=r=>({id:r.id,stadiumName:r.stadium_name,addr:r.addr,date:r.event_dat
 const PM={upi:p=>/^[\w.-]{2,}@[a-z]{2,}$/i.test(p.upi||''),card:p=>/^\d{13,19}$/.test((p.card||'').replace(/\s/g,''))&&/^(0[1-9]|1[0-2])\/\d{2}$/.test(p.exp||'')&&/^\d{3,4}$/.test(p.cvv||''),netbanking:p=>!!p.bank,wallet:p=>!!p.wallet};
 
 const app=express();app.set('trust proxy',1);app.use(express.json({limit:'10kb'}));
+const clientId=(process.env.GOOGLE_CLIENT_ID||'').trim();
+const googleClient=/^[\w-]+\.apps\.googleusercontent\.com$/.test(clientId)?new (require('google-auth-library').OAuth2Client)(clientId):null;
+app.get('/api/google',(_,s)=>s.json({clientId:googleClient?clientId:null}));
+app.post('/api/google',A(async(q,s)=>{
+ if(!googleClient)return s.status(503).json({error:'Google sign-in is unavailable.'});
+ const {credential,password}=q.body||{};
+ if(!q.is('application/json')||typeof credential!=='string'||credential.length>7000)return s.status(400).json({error:'Invalid sign-in request'});
+ let p;
+ try{p=(await googleClient.verifyIdToken({idToken:credential,audience:clientId})).getPayload()}
+ catch{return s.status(401).json({error:'Please sign in with Google again.'})}
+ if(!p?.sub||p.email_verified!==true||!p.email||(!p.hd&&!/@gmail\.com$/i.test(p.email)))return s.status(403).json({error:'Use a verified Gmail or Google Workspace account.'});
+ const [linked]=await Q('SELECT users.* FROM users JOIN google_accounts ON users.id=google_accounts.uid WHERE google_accounts.subject=?',[p.sub]);
+ if(linked)return s.json(sess(linked));
+ const email=p.email.toLowerCase();
+ const [existing]=await Q('SELECT * FROM users WHERE email=?',[email]);
+ if(existing){
+  if(!existing.hash)return s.status(409).json({error:'Please use your original sign-in method.'});
+  if(!password)return s.json({link:true,email});
+  if(typeof password!=='string'||!(await bcrypt.compare(password,existing.hash)))return s.status(401).json({error:'Incorrect SeatSphere password.'});
+  await Q('INSERT INTO google_accounts(subject,uid) VALUES(?,?)',[p.sub,existing.id]);
+  return s.json(sess(existing))
+ }
+ const u={id:'g_'+crypto.createHash('sha256').update(p.sub).digest('hex'),email,name:String(p.name||email.split('@')[0]).slice(0,60)};
+ await Q('INSERT INTO users(id,name,email) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING',[u.id,u.name,email]);
+ await Q('INSERT INTO google_accounts(subject,uid) VALUES(?,?) ON CONFLICT(subject) DO NOTHING',[p.sub,u.id]);
+ const [account]=await Q('SELECT users.* FROM users JOIN google_accounts ON users.id=google_accounts.uid WHERE google_accounts.subject=?',[p.sub]);
+ s.json(sess(account))
+}));
+
 app.get('/healthz',(q,s)=>s.send('ok'));
 app.get('/api/stadiums',(q,s)=>s.json(stadiums));
 app.get('/api/event/:id/:date',(q,s)=>{const st=find(q.params.id);if(!st||!okDate(q.params.date))return s.status(400).json({error:'Invalid stadium or date'});s.json({stadium:st,sections:sections(st)})});
