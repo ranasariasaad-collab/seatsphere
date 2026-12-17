@@ -55,9 +55,10 @@ function info(){
 async function pickStadium(st,date=S.date){
  const id=++venueSeq;seatRequest++;$('#loading').hidden=false;
  try{
+ const sameVenue=S.st===st&&!!G?.userData.studio;
  const ev=await api('/event/'+st.id+'/'+date);if(id!==venueSeq)return;
  S.st=st;S.date=date;S.ev=ev;S.sec=null;S.sel.clear();S.mode='orbit';seatPanel.hidden=true;tw=null;exterior=false;
- build(st);cam.fov=45;cam.updateProjectionMatrix();info();setLight(night);resetOrbit(true);
+ if(!sameVenue)build(st);cam.fov=45;cam.updateProjectionMatrix();info();setLight(night);resetOrbit(true);
  document.title=st.name+' · SeatSphere';history.replaceState(null,'','?s='+st.id);
  }catch(e){if(id===venueSeq){$('#dt').value=S.date;toast(e.message);console.error(e)}}
  finally{if(id===venueSeq)$('#loading').hidden=true}
@@ -87,7 +88,13 @@ async function selectSec(i){
  const token=++seatRequest;hov=null;S.sec=i;paint();$('#tag').hidden=true;
  $('#loading').hidden=false;
  try{
- const data=await api('/event/'+S.st.id+'/'+S.date+'/'+i);
+ // Start the camera response while availability is in flight.
+ const request=api('/event/'+S.st.id+'/'+S.date+'/'+i);
+ if(!reduceMotion()&&!exterior){
+  const direction=cam.position.clone().sub(look);
+  fly(look.clone().addScaledVector(direction,.91),look.clone(),cam.fov,.26)
+ }
+ const data=await request;
  if(staleRequest(token))return;
  S.sel.clear();S.taken=new Set(data.taken);S.mode='seat';previewOnly=false;exterior=false;
  $('#wide').innerHTML=icon('expand');$('#wide').setAttribute('aria-label','Expand seat view');
@@ -95,7 +102,7 @@ async function selectSec(i){
  seatPanel.hidden=false;setChairs(true);updateAppearance();
  const [r,c]=dimOf(i);focusSeat(i,r>>1,c>>1,reduceMotion()?.01:.9);
  drawSeats(true);
- }catch(e){if(!staleRequest(token)){toast(e.message);S.sec=null;paint();console.error(e)}}finally{if(!staleRequest(token))$('#loading').hidden=true}
+ }catch(e){if(!staleRequest(token)){toast(e.message);S.sec=null;paint();resetOrbit(false,exterior);console.error(e)}}finally{if(!staleRequest(token))$('#loading').hidden=true}
 }
 function staleRequest(token){return token!==seatRequest}
 function backAll(){
@@ -161,11 +168,11 @@ function acct(){
 }
 document.addEventListener('click',e=>{if($('#profileMenu')&&!e.target.closest('#profile')){$('#profileMenu').hidden=true;$('#profile').setAttribute('aria-expanded','false')}});
 async function me(){if(T)try{S.user=(await api('/me')).user}catch{T=null}acct()}
-let identityScript;
+let identityScript,googleConfig;
 async function googleButton(token,done){
  const active=()=>token===authRequest&&!!$('#authForm');
  try{
-  const {clientId}=await api('/google');
+  const {clientId}=await (googleConfig??=api('/google').catch(e=>{googleConfig=null;throw e}));
   if(!clientId||!active())return;
   if(!identityScript)identityScript=new Promise((resolve,reject)=>{
    const script=document.createElement('script');
@@ -209,7 +216,7 @@ function authForm(mode,done,mobile=false,phone='',hint=''){
  const hero=document.createElement('div');hero.className='story';
  hero.innerHTML=$('.brand').outerHTML+'<div><span>SEATSPHERE &nbsp;/&nbsp; 3D TICKETING</span><h3>See the view.<br>Pick your seat.</h3></div>';
  mc.prepend(hero);if(!mobile)googleButton(token,done);
- if(G){try{R.render(sc,cam);hero.style.backgroundImage='linear-gradient(180deg,#040910b8,transparent 35%,#0309120a 50%,#030914f5),url('+cv.toDataURL('image/jpeg',.91)+')'}catch{}}
+ if(G&&innerWidth>900){try{R.render(sc,cam);hero.style.backgroundImage='linear-gradient(180deg,#040910b8,transparent 35%,#0309120a 50%,#030914f5),url('+cv.toDataURL('image/jpeg',.91)+')'}catch{}}
  const action=(id,fn)=>{const a=$(id);if(a)a.onclick=e=>{e.preventDefault();fn()}};
  action('#sw',()=>authForm('signup',done));action('#so',()=>authForm(mode,done,true));action('#emailLink',()=>authForm(mode,done));
  action('#reveal',()=>{const p=$('#ap');p.type=p.type==='text'?'password':'text';$('#reveal').setAttribute('aria-label',p.type==='text'?'Hide password':'Show password')});

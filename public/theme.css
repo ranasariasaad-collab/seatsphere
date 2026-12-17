@@ -18,7 +18,7 @@ svg{pointer-events:none}.cta{color:#101608!important;background:var(--accent);bo
 .brand{display:flex;align-items:center;font-size:23px;letter-spacing:-1.2px;font-weight:800;line-height:1}
 .brand svg{width:38px;height:38px;color:var(--lime);margin-right:9px}.brand span{color:var(--lime)}
 .chooser,#acct,.date,#lightMode,.zoom,.pin,.sub,#dock,.hint,#viewTools,.spread,.buyLine,.tabs,.key,.modebar,.authLinks a{display:flex;align-items:center}
-.chooser,#lightMode,.zoom,#exterior,#reset,#dock,#exitView,#viewTools,.pin,#tag,#notice,#profileMenu{background:var(--glass);border:var(--hair);box-shadow:0 7px 26px #02071342,inset 0 1px #ffffff05;backdrop-filter:blur(20px)}
+.chooser,#lightMode,.zoom,#exterior,#reset,#dock,#exitView,#viewTools,.pin,#tag,#notice,#profileMenu{background:var(--glass);border:var(--hair);box-shadow:0 7px 26px #02071342,inset 0 1px #ffffff05;backdrop-filter:blur(8px)}
 .chooser{height:45px;border-radius:13px;background:#172331d9}
 #pick,.date{height:100%;padding:0 19px;font-size:13px;gap:10px;white-space:nowrap}
 #pick .icon:first-child,.date .icon{color:#bcc9da;width:17px}
@@ -104,7 +104,7 @@ small,.muted,.help{font-size:12px;color:var(--sub);font-weight:550}
 .chips{display:flex;gap:6px;overflow:auto;margin-bottom:10px;scrollbar-width:thin}.chips button{flex:none;gap:4px;font-size:11px;border:var(--hair);background:#ffffff09;border-radius:7px;padding:5px 9px}.chips .icon{width:13px;height:13px}
 .buyLine,.spread{justify-content:space-between}.buyLine strong,.spread strong{font-size:21px;display:block}.buyLine .cta{min-width:54%;height:49px}
 
-#modal{position:fixed;inset:0;background:#030810bf;backdrop-filter:blur(12px);display:grid;place-items:center;z-index:10;padding:18px}
+#modal{position:fixed;inset:0;background:#030810bf;backdrop-filter:blur(5px);display:grid;place-items:center;z-index:10;padding:18px}
 .card{position:relative;background:linear-gradient(155deg,#172433,#0d1724);border:var(--hair);border-radius:22px;width:min(470px,100%);padding:30px;max-height:88dvh;overflow:auto;scrollbar-width:thin;box-shadow:0 32px 150px #0006;animation:open .23s ease-out}
 #dismiss{position:absolute;top:21px;right:21px;width:34px;height:34px;border-radius:50%;background:#ffffff0d;border:var(--hair);z-index:3}
 h2,h3,h4,p{margin:0}h2{font-size:25px;line-height:1.2;letter-spacing:-.04em}h3{font-size:22px;line-height:1.23;letter-spacing:-.03em}
@@ -229,3 +229,5 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
  .grid button{min-height:25px}.key{gap:14px}
 }
 @media(max-width:340px){.brand svg{margin-right:4px;width:26px}.brand{font-size:16px}#acct{gap:7px;font-size:11px}.chooser{font-size:11px}.date,#pick{padding:0 6px;gap:4px}.hint{font-size:9px}.sub{font-size:9px}.grid .price{font-size:8px}#vip .icon{width:12px}#dock small{font-size:9px}}
+
+@media (pointer:coarse){#modal,.chooser,#lightMode,.zoom,#exterior,#reset,#dock,#exitView,#viewTools,.pin,#tag,#notice,#profileMenu{backdrop-filter:none}}

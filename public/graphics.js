@@ -1,5 +1,5 @@
 // Canvas UI stays independent of the WebGL camera and its 4K render buffer.
-(()=>{
+function enableLoader(){
  const loading=document.getElementById('loading');
  if(window.PIXI&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   const renderer=new PIXI.CanvasRenderer({width:48,height:34,resolution:2,autoDensity:true,backgroundAlpha:0});
@@ -21,7 +21,13 @@
   function start(){if(!loading.hidden&&!frame)draw(performance.now())}
   new MutationObserver(start).observe(loading,{attributes:true,attributeFilter:['hidden']});start()
  }
-})();
+}
+function loadPixi(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const tag=document.createElement('script');tag.src='/pixi-legacy.min.js';tag.onload=enableLoader;
+ document.head.append(tag)
+}
+window.addEventListener('load',()=>window.requestIdleCallback?requestIdleCallback(loadPixi,{timeout:3000}):setTimeout(loadPixi,800));
 let locator;
 function showLocator(section){
  if(!window.Konva)return;
