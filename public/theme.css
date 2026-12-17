@@ -288,3 +288,33 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 
 @media(max-width:600px){.panorama.inside:not(.media) #cinema{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:900px){.panorama.inside:not(.media) #viewTools{top:12px}.panorama #exitView,.panorama #lightMode{top:12px}}
+
+/* Seat arrival and navigation feedback */
+.checking #quick,.checking #viewTools,.approaching #viewTools,.approaching #quick{visibility:hidden;pointer-events:none}
+.approaching #sectionInfo,.checking #sectionInfo{background:#0b1218b8;border-left:3px solid var(--gold);border-radius:3px;padding:8px 14px}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes riseIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+ @keyframes revealView{from{opacity:.1}to{opacity:1}}
+ @keyframes settleSeat{from{transform:scale(.86)}65%{transform:scale(1.05)}to{transform:scale(1)}}
+ @keyframes rowSlide{from{opacity:.25;transform:translateX(6px)}to{opacity:1;transform:translateX(0)}}
+ @keyframes enterMap{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+ .inside #sectionInfo,#exitView,.orbit #dock,.orbit #info,.card:not(.auth){animation:riseIn .3s ease-out both}
+ .inside:not(.checking):not(.approaching) #quick{animation:riseIn .28s ease-out both}
+ .inside:not(.checking):not(.approaching) #viewTools{animation:revealView .32s ease-out}
+ .inside:not(.panorama) #seatp{animation:enterMap .26s cubic-bezier(.2,.76,.25,1)}
+ #rowNumber{animation:rowSlide .22s ease-out}
+ .grid button.chosen.current,.chips button:last-child{animation:settleSeat .22s ease-out}
+ #dayMode,#nightMode,.row{transition:background-color .24s,color .24s}
+ #quick button:active{transform:scale(.93)}
+}
+#compare,#chairHint{display:none}
+.panorama.inside:not(.media) #compare{display:inline-flex}
+#compare.pinned{color:#ffda81;border-color:#ffda8180}
+#chairHint{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);z-index:2;pointer-events:none;white-space:nowrap;padding:7px 12px;border-radius:5px;font-size:11px;background:#100f18c9;color:white}
+@keyframes seatHint{0%,100%{opacity:0}12%,82%{opacity:1}}
+@media(prefers-reduced-motion:no-preference) and (min-height:520px){
+ .inside.panorama:not(.checking,.approaching,.media) #chairHint{display:block;animation:seatHint 3.8s ease both}
+}
+@media(max-width:600px){#chairHint{bottom:144px;font-size:10px}}
+@media(max-width:360px){.panorama #viewTools button{padding:0 6px;font-size:10px}}
+@media(max-height:500px) and (min-width:601px) and (max-width:715px){.panorama #viewTools button{padding:0 5px;font-size:10px}}

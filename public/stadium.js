@@ -631,7 +631,7 @@ function detailRows(){
  const angle=Math.atan2(-tan.z,tan.x);
  const colour=new THREE.Color(isBox?venues[profile.id][2]:seatColour(s.p,s.t,v,u));
  colour.multiplyScalar(.83+.15*Math.sin(r*3.4+c*14+j*5));
- chairs.push({p,angle,colour,isBox,width:Math.min(isBox?.73:.51,length/n*.92)})
+ chairs.push({row:Math.floor(r/subdivisions),col:c,p,angle,colour,isBox,width:Math.min(isBox?.73:.51,length/n*.92)})
  }
  }
  }
@@ -661,11 +661,12 @@ function detailRows(){
  chairs.forEach(({p,angle,colour,width,isBox},i)=>{
  dummy.position.copy(p);dummy.rotation.set(0,angle,0);dummy.translateZ(z);dummy.translateX(offset*width);dummy.position.y+=y;
  dummy.scale.set(width*scale[0]*(isBox&&offset!==0?2.2:1),scale[1]*(isBox?1.25:1),scale[2]);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);if(color===null)m.setColorAt(i,colour)
- });m.frustumCulled=false;nearGroup.add(m)
+ });m.frustumCulled=false;nearGroup.add(m);return m
  };
- part(shell,-.23,.741,[1,1,1]);
+ nearGroup.userData.places=chairs.map(chair=>[chair.row,chair.col]);
+ nearGroup.userData.backs=part(shell,-.23,.741,[1,1,1]);
  const cube=new THREE.BoxGeometry();
- part(cube,0,.457,[.97,.085,.435]);part(cube,0,.217,[.2,.44,.15],0,0x252e35);
+ nearGroup.userData.cushions=part(cube,0,.457,[.97,.085,.435]);part(cube,0,.217,[.2,.44,.15],0,0x252e35);
  part(cube,-.235,.62,[.76,.055,.055],0,0x343d47);
  for(const off of [-.49,.49])part(cube,.015,.635,[.086,.048,.42],off,0x263039);
  part(cube,.01,.018,[1.01,.014,.53],0,0x434347)
@@ -674,7 +675,7 @@ function focusSeat(i,r,c,duration){
  preview={i,r,c};const pos=seatPos(i,r,c);
  const point=V(0,.55,0);
  $('#viewLabel').textContent='Sec '+S.ev.sections[i].no+'  ·  Row '+(r+1)+'  ·  Seat '+(c+1);
- fly(pos,point,cam.aspect<1?78:67,duration);if(duration>.8)tw.lift=G.userData.top*.68;
+ fly(pos,point,cam.aspect<1?78:67,duration);if(duration<.8&&!reduceMotion())tw.lift=Math.min(.62,tw.p0.distanceTo(pos)*.07);
 }
 function export4K(){
  if(S.mode!=='seat'||!preview)return;
@@ -687,7 +688,7 @@ function export4K(){
  if(!ctx)throw Error('Canvas allocation failed');
  if(original.image.width<4096&&R.capabilities.maxTextureSize>=4096)field.material.map=turf(S.st.sport==="cricket",4096);
  const camera=cam.clone();camera.aspect=16/9;
- if(tw){camera.position.copy(tw.p1);camera.lookAt(tw.l1);camera.fov=tw.f1}
+ if(tw){camera.position.copy(tw.target||tw.p1);camera.lookAt(tw.l1);camera.fov=tw.f1}
  camera.updateProjectionMatrix();
  // Four native resolution tiles keep the WebGL drawing buffer below 2K.
  R.setPixelRatio(1);R.setSize(1920,1080,false);
@@ -708,15 +709,75 @@ function export4K(){
 /* ---------- camera ---------- */
 const O={th:.9,ph:.95,r:182,y:6,min:90,max:470},look=new THREE.Vector3(0,6,0),yaw={x:0,y:0};let tw=null,drag=false,moved=0,px=0,py=0,lastT=0;
 const orbitPos=()=>new THREE.Vector3(O.r*Math.sin(O.ph)*Math.cos(O.th),O.y+O.r*Math.cos(O.ph),O.r*Math.sin(O.ph)*Math.sin(O.th));
-function fly(pos,lk,fov,dur){tw={p0:cam.position.clone(),l0:look.clone(),f0:cam.fov,p1:pos,l1:lk,f1:fov,t0:performance.now(),d:dur*1000};yaw.x=yaw.y=0}
+function removeMark(f){
+ if(!f?.mark)return;
+ G.remove(f.mark);f.mark.material.dispose();f.mark=null
+}
+function fly(pos,lk,fov,dur){
+ if(tw?.route){removeMark(tw);document.body.classList.remove('approaching');updateAppearance();paint()}
+ if(reduceMotion())dur=.001;
+ tw={p0:cam.position.clone(),l0:look.clone(),f0:cam.fov,p1:pos,l1:lk,f1:fov,t0:performance.now(),d:dur*1000};yaw.x=yaw.y=0}
 
-const flySeat=focusSeat;
+// Approach over the pitch, turn along the selected row, then settle at eye height.
+const easeWindow=(t,a,b)=>{const k=unit((t-a)/(b-a));return k*k*(3-2*k)};
+function flyToStand(i,r,c){
+ const instant=reduceMotion();
+ focusSeat(i,r,c,instant?.01:1.78);
+ if(instant){document.body.classList.remove('approaching');return}
+ const seat=tw.p1,top=G.userData.top;
+ const inward=V(-seat.x,0,-seat.z).normalize();
+ const across=V(-inward.z,0,inward.x);
+ if(across.dot(tw.p0)<0)across.negate();
+ const high=V(0,Math.max(top+20,tw.p0.y*.26),0);
+ // Keep the sightline off the vertical axis when tapping a stand directly below.
+ const alignment=Math.max(0,-inward.dot(tw.p0)/Math.max(1,Math.hypot(tw.p0.x,tw.p0.z)));
+ high.addScaledVector(across,alignment*alignment*Math.min(92,A.b+18));
+ const aisle=seat.clone().multiplyScalar(.22).addScaledVector(across,Math.min(20,top*.55));
+ aisle.y=seat.y+Math.max(7,(top-seat.y)*.6);
+ // Aim at the chosen block first, then turn towards the playing surface.
+ const mark=new THREE.Mesh(meshes[i].geometry,new THREE.MeshBasicMaterial({
+  color:0x65ffce,transparent:true,opacity:.48,side:DS,depthWrite:false,blending:THREE.AdditiveBlending
+ }));
+ mark.position.y=1.25;mark.renderOrder=4;G.add(mark);
+ const path=new THREE.CubicBezierCurve3(tw.p0,high,aisle,seat);
+ // A side-on sightline keeps the horizon upright during the turn.
+ const side=seat.clone().multiplyScalar(.73).addScaledVector(across,-36);
+ side.y=seat.y+1;
+ Object.assign(tw,{route:path,mark,neutral:new THREE.Color(i>=40?0xffedb8:0xffffff),target:seat.clone(),side,elapsed:0,last:0});
+}
+function advanceFlight(f,now){
+ const dt=f.last?Math.max(0,now-f.last):16;
+ // Adapt once per flight, avoiding repeated framebuffer allocations on slow phones.
+ if(!f.scaled&&f.elapsed>160&&f.elapsed<680&&dt>39){
+  f.scaled=true;
+  R.setPixelRatio(Math.max(.48,R.getPixelRatio()*.74))
+ }
+ f.last=now;
+ // Avoid jumping past the stand if the GPU pauses for shader compilation.
+ f.elapsed+=Math.min(dt,100);
+ const t=Math.min(1,f.elapsed/f.d);
+ const u=easeWindow(t,0,1);
+ f.p1.lerp(f.target,t===1?1:1-Math.exp(-dt/58));
+ f.route.getPoint(u,cam.position);
+ look.lerpVectors(f.l0,f.p1,easeWindow(t,0,.48));
+ look.lerp(f.side,easeWindow(t,.48,.77));
+ look.lerp(f.l1,easeWindow(t,.7,.99));
+ cam.fov=THREE.MathUtils.lerp(f.f0,38,easeWindow(t,0,.43))+(f.f1-38)*easeWindow(t,.42,.98);
+ cam.updateProjectionMatrix();
+ const cover=easeWindow(t,.68,.84);
+ for(const o of roof){o.material.opacity=.105+.865*cover;o.material.depthWrite=cover>.91}
+ sc.fog.density=.00038+((night?.0017:.00115)-.00038)*easeWindow(t,.38,.89);
+ meshes[S.sec].material.color.set(0x65ffe0).lerp(f.neutral,u);
+ if(f.mark)f.mark.material.opacity=(.47+.14*Math.sin(t*Math.PI*4))*(1-easeWindow(t,.44,.68));
+ if(t===1){removeMark(f);tw=null;paint();document.body.classList.remove('approaching')}
+}
+
 let previousView='',orbitStamp='';
 // Keep the camera still when idle. Restore full preview detail after movement.
 let moving=false;
 function resolution(){
  const w=Math.max(1,cv.clientWidth),h=Math.max(1,cv.clientHeight);
- const ratio=Math.min(devicePixelRatio,moving?1:1.65,Math.sqrt((moving?850000:2400000)/(w*h)));
+ const ratio=Math.min(devicePixelRatio,moving?1:1.65,Math.sqrt((moving?(innerWidth<740?350000:680000):2400000)/(w*h)));
  if(R.getPixelRatio()!==ratio)R.setPixelRatio(ratio)
 }
 function motionDetail(active){
@@ -734,7 +795,8 @@ function frame(){requestAnimationFrame(frame);
  if(S.mode==='orbit'&&!tw&&previousView===view&&orbitStamp===[O.th,O.ph,O.r,hov,night].join('/'))return;
  orbitStamp=[O.th,O.ph,O.r,hov,night].join('/');
  previousView=tw?'':view;
- if(tw){let k=Math.min(1,(performance.now()-tw.t0)/tw.d);k=k*k*(3-2*k);cam.position.lerpVectors(tw.p0,tw.p1,k);look.lerpVectors(tw.l0,tw.l1,k);cam.fov=tw.f0+(tw.f1-tw.f0)*k;cam.updateProjectionMatrix();if(tw.lift)cam.position.y+=tw.lift*Math.sin(Math.PI*k);if(k===1)tw=null}
+ if(tw?.route)advanceFlight(tw,performance.now());
+ else if(tw){let k=Math.min(1,(performance.now()-tw.t0)/tw.d);k=k*k*(3-2*k);cam.position.lerpVectors(tw.p0,tw.p1,k);look.lerpVectors(tw.l0,tw.l1,k);cam.fov=tw.f0+(tw.f1-tw.f0)*k;cam.updateProjectionMatrix();if(tw.lift)cam.position.y+=tw.lift*Math.sin(Math.PI*k);if(k===1)tw=null}
  else if(S.mode==='orbit'){cam.position.copy(orbitPos());look.set(0,O.y,0)}
  cam.lookAt(look);if(S.mode==='seat'){cam.rotateY(yaw.x);cam.rotateX(yaw.y)}const hideDetail=moving&&S.mode==='seat';
  if(hideDetail)for(const m of far)m.visible=false;
@@ -752,13 +814,14 @@ const RC=new THREE.Raycaster(),M=new THREE.Vector2();
 function pick(e){if(!G)return null;const b=cv.getBoundingClientRect();M.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);RC.setFromCamera(M,cam);const h=RC.intersectObjects(meshes)[0];return h?h.object.userData.i:null}
 cv.addEventListener('pointerdown',e=>{drag=true;moved=0;px=e.clientX;py=e.clientY;lastT=performance.now();cv.setPointerCapture(e.pointerId);if(pts.size)moved=100});
 cv.addEventListener('pointermove',e=>{if(drag&&pts.size<2){const dx=e.clientX-px,dy=e.clientY-py;moved+=Math.abs(dx)+Math.abs(dy);px=e.clientX;py=e.clientY;lastT=performance.now();
+  if(tw?.route)return;
   if(S.mode==='orbit'&&!tw){O.th-=dx*.006;O.ph=Math.max(.25,Math.min(exterior?1.49:1.28,O.ph-dy*.005))}else{yaw.x=yaw.x+dx*.005;yaw.y=Math.max(-1,Math.min(1.18,yaw.y+dy*.004))}return}
  if(S.mode!=='orbit'||tw||exterior)return;const i=pick(e),tg=$('#tag');if(i!==hov){hov=i;paint()}
  if(i==null||e.pointerType==='touch'){tg.hidden=true;cv.style.cursor='grab'}
  else{const s=S.ev.sections[i];tg.hidden=false;tg.style.left=Math.min(e.clientX+12,innerWidth-223)+'px';tg.style.top=(e.clientY-40)+'px';tg.textContent=s.no+' · '+s.name+' · '+money(s.price);cv.style.cursor='pointer'}});
 cv.addEventListener('pointerleave',()=>{hov=null;$('#tag').hidden=true;paint()});
 cv.addEventListener('pointercancel',()=>{drag=false;moved=99});
-cv.addEventListener('pointerup',e=>{drag=false;if(moved<8&&S.mode==='orbit'&&!tw&&!exterior&&pts.size<=1){
+cv.addEventListener('pointerup',e=>{drag=false;if(tw?.route&&moved<8){tw.elapsed=tw.d;return}if(moved<8&&pts.size<=1&&S.mode==='seat'){previewChair(e);return}if(moved<8&&S.mode==='orbit'&&!tw&&!exterior&&pts.size<=1){
  let i=pick(e);
  if(i==null)for(const [x,y] of [[0,3],[0,-3],[3,0],[-3,0]]){
  i=pick({clientX:e.clientX+x,clientY:e.clientY+y});if(i!=null)break
@@ -1106,8 +1169,8 @@ function resetOrbit(instant=false,outside=false){
  if(!G||S.mode!=='orbit')return;
  previousView='';exterior=outside;hov=null;O.th=outside?1.49:1.02;O.ph=outside?(innerWidth<innerHeight?1.255:1.42):.67;
  O.r=fit();O.y=G.userData.top*(outside?.55:.47);lastT=performance.now();paint();updateAppearance();
- if(instant||reduceMotion()){tw=null;cam.position.copy(orbitPos());look.set(0,O.y,0);cam.fov=45;cam.updateProjectionMatrix()}
- else fly(orbitPos(),V(0,O.y,0),45,.78)
+ if(instant||reduceMotion()){removeMark(tw);tw=null;cam.position.copy(orbitPos());look.set(0,O.y,0);cam.fov=45;cam.updateProjectionMatrix()}
+ else {fly(orbitPos(),V(0,O.y,0),45,.88);tw.lift=G.userData.top*.82}
 }
 function markers(){
  if(!G||S.mode!=='orbit'||exterior)return;

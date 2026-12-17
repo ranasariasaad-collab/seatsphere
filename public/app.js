@@ -73,7 +73,7 @@ $('#pick').onclick=()=>{
  $('#ls').onclick=e=>{const b=e.target.closest('[data-st]');if(b){dismiss();pickStadium(S.list.find(s=>s.id===b.dataset.st))}}
 };
 $('#saveView').onclick=export4K;
-cv.addEventListener('dblclick',()=>{if(S.mode==='seat'&&!mediaView&&preview)focusSeat(S.sec,preview.r,preview.c,.3)});
+cv.addEventListener('dblclick',()=>{if(S.mode==='seat'&&!mediaView&&preview&&!tw)focusSeat(S.sec,preview.r,preview.c,.3)});
 function wideView(on){
  document.body.classList.toggle('panorama',on);$('#wide').innerHTML=icon(on?'shrink':'expand');$('#wide').setAttribute('aria-label',on?'Show seat map':'Expand seat view');if(on)$('#wide').innerHTML=icon('list')+'Seat map';
  resize()
@@ -93,41 +93,103 @@ function showSections(filter){
 }
 async function selectSec(i){
  if(!S.ev||S.mode!=='orbit'||!$('#loading').hidden)return;
- const token=++seatRequest;hov=null;S.sec=i;paint();$('#tag').hidden=true;
- $('#loading').hidden=false;
- try{
- // Start the camera response while availability is in flight.
+ const token=++seatRequest;
+ const [rows,cols]=dimOf(i),r=rows>>1,c=cols>>1;
+ const stand=S.ev.sections[i];
+ hov=null;S.sec=i;S.mode='seat';S.sel.clear();S.taken=new Set();
+ previewOnly=false;exterior=false;
  const request=api('/event/'+S.st.id+'/'+S.date+'/'+i);
- if(!reduceMotion()&&!exterior){
-  const direction=cam.position.clone().sub(look);
-  fly(look.clone().addScaledVector(direction,.91),look.clone(),cam.fov,.26)
- }
- const data=await request;
- if(staleRequest(token))return;
- S.sel.clear();S.taken=new Set(data.taken);S.mode='seat';previewOnly=false;exterior=false;
- $('#wide').innerHTML=icon('expand');$('#wide').setAttribute('aria-label','Expand seat view');
+ document.body.classList.add('inside','panorama','approaching','checking');
+ $('#sectionNumber').textContent=stand.no;
+ $('#standName').textContent=stand.name;
+ $('#rowNumber').textContent='Checking availability…';
  $('#renderNote').textContent='Simulated view · Drag to look around';
- seatPanel.hidden=false;setChairs(true);updateAppearance();
- const [r,c]=dimOf(i);
- wideView(true);
- let col=c>>1;
- for(let j=0;j<c;j++){
-  const candidate=col+(j%2?-(j+1)/2:j/2);
-  if(!S.taken.has((r>>1)+'-'+candidate)){col=candidate;break}
- }
- focusSeat(i,r>>1,col,reduceMotion()?.01:1.05);
- quickSeat();
- }catch(e){if(!staleRequest(token)){toast(e.message);S.sec=null;paint();resetOrbit(false,exterior);console.error(e)}}finally{if(!staleRequest(token))$('#loading').hidden=true}
+ $('#wide').innerHTML=icon('list')+'Seat map';
+ $('#wide').setAttribute('aria-label','Show seat map');
+ seatPanel.hidden=false;
+ paint();updateAppearance();resize();
+ flyToStand(i,r,c);
+ // Give the first camera frame priority over building the close-up chairs.
+ const prepare=()=>{
+  if(token!==seatRequest)return;
+  detailRows();
+  for(const [j,m] of far.entries())m.visible=meshes[j].visible;
+  previousView=''
+ };
+ if(reduceMotion())prepare();
+ else requestAnimationFrame(()=>requestAnimationFrame(prepare));
+ try{
+  const data=await request;
+  if(token!==seatRequest)return;
+  S.taken=new Set(data.taken);
+  let row=r,col=c,best=Infinity;
+  for(let a=0;a<rows;a++)for(let b=0;b<cols;b++){
+   const score=(a-r)**2*4+(b-c)**2;
+   if(score<best&&!S.taken.has(a+'-'+b)){best=score;row=a;col=b}
+  }
+  if(row!==r||col!==c){
+   if(tw?.route){
+    preview={i,r:row,c:col};
+    tw.target.copy(seatPos(i,row,col));
+    $('#viewLabel').textContent='Sec '+stand.no+'  ·  Row '+(row+1)+'  ·  Seat '+(col+1)
+   }else focusSeat(i,row,col,reduceMotion()?.01:.34)
+  }
+  quickSeat();
+  document.body.classList.remove('checking')
+ }catch(e){if(token===seatRequest){backAll();toast(e.message)}}
 }
-function staleRequest(token){return token!==seatRequest}
+
 function backAll(){
+ if(!modal.hidden)return;
+ pinnedSeat=null;seatRequest++;document.body.classList.remove('approaching','checking');
  if(locator){locator.destroy();locator=null}
- if(!modal.hidden)return;mediaView=false;document.body.classList.remove('media');preview=null;hov=null;S.sec=null;S.mode='orbit';S.sel.clear();seatPanel.hidden=true;seatPanel.replaceChildren();
+ mediaView=false;document.body.classList.remove('media');preview=null;hov=null;S.sec=null;S.mode='orbit';S.sel.clear();seatPanel.hidden=true;seatPanel.replaceChildren();
  setChairs(false);updateAppearance();paint();resetOrbit(false)
 }
 const selected=()=>[...S.sel].map(id=>{const [r,c]=id.split('-').map(Number);return {id,r,c,label:'R'+(r+1)+' · S'+(c+1),price:priceOf(S.ev.sections[S.sec],r)}});
 const total=()=>selected().reduce((n,x)=>n+x.price,0);
+let pinnedSeat=null;
+function canExplore(){
+ return S.mode==='seat'&&preview&&!mediaView&&modal.hidden&&document.body.classList.contains('panorama')&&!document.body.matches('.checking,.approaching')
+}
+function updatePin(){
+ const button=$('#compare');
+ const same=pinnedSeat&&pinnedSeat.r===preview.r&&pinnedSeat.c===preview.c;
+ button.textContent=!pinnedSeat?'Pin view':same?'Unpin':'Compare';
+ button.title=!pinnedSeat?'Save this viewpoint to compare seats':same?'Remove the pin':'Switch to row '+(pinnedSeat.r+1)+', seat '+(pinnedSeat.c+1);
+ button.classList.toggle('pinned',!!pinnedSeat);
+ button.setAttribute('aria-label',button.title)
+}
+$('#compare').onclick=()=>{
+ if(!canExplore())return;
+ if(!pinnedSeat){
+  pinnedSeat={...preview};toast('View pinned. Move to another seat to compare.');updatePin();return
+ }
+ if(pinnedSeat.r===preview.r&&pinnedSeat.c===preview.c){pinnedSeat=null;updatePin();return}
+ const to=pinnedSeat;pinnedSeat={...preview};
+ focusSeat(S.sec,to.r,to.c,.48);quickSeat()
+};
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||!canExplore())return;
+ const cols=dimOf(S.sec)[1];
+ const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:cols,ArrowDown:-cols}[e.key];
+ if(delta){e.preventDefault();stepSeat(delta)}
+});
+function previewChair(e){
+ if(!canExplore()||tw||!nearGroup?.userData.backs)return;
+ const rect=cv.getBoundingClientRect();
+ M.set((e.clientX-rect.left)*2/rect.width-1,1-(e.clientY-rect.top)*2/rect.height);
+ RC.setFromCamera(M,cam);
+ const {backs,cushions,places}=nearGroup.userData;
+ const hit=RC.intersectObjects([backs,cushions],false)[0];
+ if(!hit)return;
+ const [row,col]=places[hit.instanceId];
+ if(row===preview.r&&col===preview.c)return;
+ focusSeat(S.sec,row,col,.44);quickSeat()
+}
+
 function quickSeat(){
+ updatePin();
  const s=S.ev.sections[S.sec],{r,c}=preview,id=r+'-'+c;
  const sold=S.taken.has(id),button=$('#quickSelect');
  $('#sectionNumber').textContent=s.no;
@@ -141,7 +203,8 @@ function quickSeat(){
 function stepSeat(delta){
  const [rows,cols]=dimOf(S.sec),n=preview.r*cols+preview.c+delta;
  if(n<0||n>=rows*cols)return;
- focusSeat(S.sec,Math.floor(n/cols),n%cols,reduceMotion()?.01:.3);quickSeat()
+ focusSeat(S.sec,Math.floor(n/cols),n%cols,reduceMotion()?.01:.34);quickSeat();
+ if(!reduceMotion())$('#rowNumber').animate([{opacity:.45,transform:'translateX('+(delta*7)+'px)'},{opacity:1,transform:'translateX(0)'}],{duration:240})
 }
 $('#prevSeat').onclick=()=>stepSeat(-1);
 $('#nextSeat').onclick=()=>stepSeat(1);
