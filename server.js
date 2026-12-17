@@ -17,10 +17,16 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const slug=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const stadiums=require('./stadiums').map(r=>{const[name,city,country,sport,cap,addr]=r.split('|'),IN=country==='India';return{id:slug(name),name,city,country,sport,cap:+cap,addr,base:IN?(sport==='cricket'?900:500):(sport==='cricket'?2500:3500)}});
 // sections: 0-19 lower tier (front), 20-39 upper tier, 40-59 VIP suites. Front/sideline & VIP cost more.
-const N=20,TOT=3*N,ZN=['Sideline','Corner','End'],MUL=[[2.8,2,1.5],[1.5,1.2,1]],dims=i=>i>=2*N?[3,8]:[10,14];
+const N=20,TOT=3*N,ZN=['Sideline','Corner','End'],MUL=[[2.8,2,1.5],[1.2,1.1,1]],dims=i=>i>=2*N?[3,8]:[10,14];
 const zone=p=>{const s=Math.abs(Math.sin((p+.5)/N*2*Math.PI));return s>.75?0:s>.4?1:2};
-const sections=st=>Array.from({length:TOT},(_,i)=>{const p=i%N;if(i>=2*N)return{i,t:2,p,z:0,no:300+p+1,name:'VIP Suite',price:Math.round(st.base*6/10)*10};const t=i<N?0:1,z=zone(p);return{i,t,p,z,no:(t?200:100)+p+1,name:`${t?'Upper Tier':'Lower Front'} ${ZN[z]}`,price:Math.round(st.base*MUL[t][z]/10)*10}});
-const seatPrice=(sc,r)=>Math.round(sc.price*(r<3?1.15:1)/10)*10;
+const rawSections=st=>Array.from({length:TOT},(_,i)=>{const p=i%N;if(i>=2*N)return{i,t:2,p,z:0,no:300+p+1,name:'VIP Suite',price:Math.round(st.base*6/10)*10};const t=i<N?0:1,z=zone(p);return{i,t,p,z,no:(t?200:100)+p+1,name:`${t?'Upper Tier':'Lower Front'} ${ZN[z]}`,price:Math.round(st.base*MUL[t][z]/10)*10}});
+// Row 1 is pitch-side. Use one schedule for the seat map and reservation.
+const sections=st=>rawSections(st).map(sec=>{
+ const rows=dims(sec.i)[0];
+ const rowPrices=Array.from({length:rows},(_,r)=>Math.round(sec.price*(1+.20*(rows-1-r)/(rows-1))/10)*10);
+ return {...sec,rowPrices}
+});
+const seatPrice=(sc,r)=>sc.rowPrices[r];
 const hash=s=>{let x=2166136261;for(const c of s)x=Math.imul(x^c.charCodeAt(0),16777619);return(x>>>0)/4294967296};
 const taken=async(sid,date,i)=>{const t=new Set,[R,C]=dims(i);if(DEMO)for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(hash(`${sid}${date}${i}${r}${c}`)<.2)t.add(r+'-'+c);
  (await Q('SELECT seat FROM seats WHERE stadium=? AND event_date=? AND sec=?',[sid,date,i])).forEach(x=>t.add(x.seat));return t};
@@ -57,7 +63,7 @@ app.post('/api/otp/send',async(q,s)=>{const phone=normPhone(q.body&&q.body.phone
  const old=otps.get(phone);if(old&&Date.now()-old.at<30000)return s.status(429).json({error:'Please wait 30 seconds before requesting another OTP'});
  const otp=String(crypto.randomInt(100000,1000000));
  try{const sent=await sendSms(phone,`${otp} is your ${BRAND} login OTP. Valid for 5 minutes.`);otps.set(phone,{h:otpHash(phone,otp),exp:Date.now()+3e5,tries:0,at:Date.now()});
-  if(!sent)console.log(`[DEV OTP] ${phone}: ${otp}`);s.json(sent?{phone}:{phone,devOtp:otp})}catch(e){console.error(e.message);s.status(503).json({error:'Could not send OTP. Please try again later or use email login.'})}});
+  if(!sent)console.log(`[DEV OTP] ${phone}: ${otp}`);s.json(sent?{phone}:{phone,devOtp:otp})}catch(e){console.error(e.message);s.status(503).json({error:'Mobile sign-in is unavailable. Please use email instead.'})}});
 app.post('/api/otp/verify',A(async(q,s)=>{const{otp,name}=q.body||{},phone=normPhone(q.body&&q.body.phone),r=phone&&otps.get(phone);
  if(!r||r.exp<Date.now())return s.status(400).json({error:'OTP expired. Please request a new one.'});
  if(++r.tries>5){otps.delete(phone);return s.status(429).json({error:'Too many attempts. Please request a new OTP.'})}
@@ -71,13 +77,14 @@ app.get('/api/bookings',auth,A(async(q,s)=>s.json((await Q('SELECT * FROM bookin
 app.post('/api/book',auth,A(async(q,s)=>{const{stadium,date,sec,seats,method,pay}=q.body||{},st=find(stadium);
  if(!st||!okDate(date)||!Number.isInteger(sec)||sec<0||sec>=TOT||!Array.isArray(seats)||!seats.length||seats.length>8)return s.status(400).json({error:'Invalid booking request'});
  const[R,C]=dims(sec),ids=[...new Set(seats)];
- if(!ids.every(x=>typeof x==='string'&&/^\d+-\d+$/.test(x)&&+x.split('-')[0]<R&&+x.split('-')[1]<C))return s.status(400).json({error:'Invalid seats'});
- if(!PM[method]||!PM[method](pay||{}))return s.status(400).json({error:'Please check your payment details'});
+ if(!ids.every(x=>typeof x==='string'&&/^(0|[1-9]\d*)-(0|[1-9]\d*)$/.test(x)&&+x.split('-')[0]<R&&+x.split('-')[1]<C))return s.status(400).json({error:'Invalid seats'});
+ if(!Object.hasOwn(PM,method)||(q.body.simulation!==true&&!PM[method](pay||{})))return s.status(400).json({error:'Please check your payment details'});
  const tk=await taken(st.id,date,sec);if(ids.some(x=>tk.has(x)))return s.status(409).json({error:'Some seats were just taken. Please pick others.'});
  const sc=sections(st)[sec],total=ids.reduce((a,x)=>a+seatPrice(sc,+x.split('-')[0]),0),id='BK'+newId().toUpperCase();
+ if(q.body.quotedTotal!==undefined&&q.body.quotedTotal!==total)return s.status(409).json({error:'Prices changed. Reload the map and review your seats.'});
  try{await Q(`INSERT INTO seats(stadium,event_date,sec,seat,booking_id) VALUES ${ids.map(()=>'(?,?,?,?,?)').join(',')}`,ids.flatMap(x=>[st.id,date,sec,x,id]))}catch(e){if(isDup(e))return s.status(409).json({error:'Some seats were just taken. Please pick others.'});throw e}
  /* ---- SIMULATED GATEWAY: charge `total` INR with a real provider here; on failure run DELETE FROM seats WHERE booking_id=? and return an error ---- */
- const last4=method==='card'?pay.card.replace(/\s/g,'').slice(-4):null;
+ const last4=method==='card'&&q.body.simulation!==true?pay.card.replace(/\s/g,'').slice(-4):null;
  try{await Q('INSERT INTO bookings(id,user_id,stadium,stadium_name,addr,event_date,sec,sec_name,seats,total,method,last4,booked_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,q.u.id,st.id,st.name,st.addr,date,sec,`${sc.no} · ${sc.name}`,JSON.stringify(ids),total,method,last4,new Date().toISOString()])}catch(e){await Q('DELETE FROM seats WHERE booking_id=?',[id]);throw e}
  s.json({booking:shape({id,stadium_name:st.name,addr:st.addr,event_date:date,sec_name:`${sc.no} · ${sc.name}`,seats:JSON.stringify(ids),total,method,last4})})}));
 
