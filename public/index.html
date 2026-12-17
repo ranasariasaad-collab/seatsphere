@@ -34,7 +34,9 @@ input,select{width:100%;padding:9px;margin:4px 0 10px;background:#05060d;border:
 html,body{height:100dvh}
 @media(max-width:700px){.top{flex-direction:column;align-items:stretch;gap:6px}.r{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center}.r #pick{flex:1 1 100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}button{min-height:40px}.info{bottom:62px;max-width:calc(100vw - 40px)}.bl{left:12px}.br{right:12px}.grid button{height:26px}.modal{align-items:flex-end;padding:0}.card{border-radius:14px 14px 0 0;width:100%;max-height:86vh}.req{top:150px;left:12px;width:calc(100vw - 24px)}}
 @media(max-height:520px){.info b{font-size:22px}.req{display:none}}
-#pick{max-width:62vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:700px){.r{flex-direction:row;flex-wrap:wrap;justify-content:flex-end}.top{flex-wrap:wrap}#dt{font-size:12px}.card{padding:14px}}@media(max-height:560px){.info b{font-size:22px}.seatp{top:70px;bottom:56px}}</style></head><body>
+#pick{max-width:62vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:700px){.r{flex-direction:row;flex-wrap:wrap;justify-content:flex-end}.top{flex-wrap:wrap}#dt{font-size:12px}.card{padding:14px}}@media(max-height:560px){.info b{font-size:22px}.seatp{top:70px;bottom:56px}}/* sphere-depth */
+.logo b{width:fit-content;transform:perspective(650px) rotateX(10deg) rotateY(-6deg);transform-origin:left center;color:#edfcff;text-shadow:0 1px #8de6ff,0 2px #49b4d8,0 3px #247899,0 4px #174766,0 7px 10px #001527,0 0 18px #36cfff55}
+</style></head><body>
 <canvas id="c" aria-label="Interactive 3D stadium seat map"></canvas>
 <header class="top"><div><div class="logo"><b>SEATSPHERE</b></div><h1>Book tickets in 3D · cricket &amp; football stadiums in India and worldwide</h1></div>
 <div class="r"><button id="pick"></button><input id="dt" type="date" aria-label="Match date"><div id="acct"></div></div></header>
