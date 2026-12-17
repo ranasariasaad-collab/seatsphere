@@ -74,7 +74,15 @@ $('#pick').onclick=()=>{
 };
 $('#saveView').onclick=export4K;
 cv.addEventListener('dblclick',()=>{if(S.mode==='seat'&&!mediaView&&preview)focusSeat(S.sec,preview.r,preview.c,.3)});
-$('#wide').onclick=()=>{const on=document.body.classList.toggle('panorama');$('#wide').innerHTML=icon(on?'shrink':'expand');$('#wide').setAttribute('aria-label',on?'Show seat map':'Expand seat view');resize()};
+function wideView(on){
+ document.body.classList.toggle('panorama',on);$('#wide').innerHTML=icon(on?'shrink':'expand');$('#wide').setAttribute('aria-label',on?'Show seat map':'Expand seat view');if(on)$('#wide').innerHTML=icon('list')+'Seat map';
+ resize()
+}
+$('#wide').onclick=()=>{
+ const openMap=document.body.classList.contains('panorama');
+ wideView(!openMap);
+ if(openMap){drawSeats();seatPanel.querySelector('.current')?.scrollIntoView({block:'nearest'})}
+};
 $('#exitView').onclick=backAll;
 $('#list').onclick=()=>showSections(-1);
 document.querySelectorAll('[data-tier]').forEach(b=>b.onclick=()=>showSections(+b.dataset.tier));
@@ -100,19 +108,51 @@ async function selectSec(i){
  $('#wide').innerHTML=icon('expand');$('#wide').setAttribute('aria-label','Expand seat view');
  $('#renderNote').textContent='Simulated view · Drag to look around';
  seatPanel.hidden=false;setChairs(true);updateAppearance();
- const [r,c]=dimOf(i);focusSeat(i,r>>1,c>>1,reduceMotion()?.01:.9);
- drawSeats(true);
+ const [r,c]=dimOf(i);
+ wideView(true);
+ let col=c>>1;
+ for(let j=0;j<c;j++){
+  const candidate=col+(j%2?-(j+1)/2:j/2);
+  if(!S.taken.has((r>>1)+'-'+candidate)){col=candidate;break}
+ }
+ focusSeat(i,r>>1,col,reduceMotion()?.01:1.05);
+ quickSeat();
  }catch(e){if(!staleRequest(token)){toast(e.message);S.sec=null;paint();resetOrbit(false,exterior);console.error(e)}}finally{if(!staleRequest(token))$('#loading').hidden=true}
 }
 function staleRequest(token){return token!==seatRequest}
 function backAll(){
  if(locator){locator.destroy();locator=null}
- if(!modal.hidden)return;mediaView=false;document.body.classList.remove('media');preview=null;hov=null;S.sec=null;S.mode='orbit';S.sel.clear();seatPanel.hidden=true;
+ if(!modal.hidden)return;mediaView=false;document.body.classList.remove('media');preview=null;hov=null;S.sec=null;S.mode='orbit';S.sel.clear();seatPanel.hidden=true;seatPanel.replaceChildren();
  setChairs(false);updateAppearance();paint();resetOrbit(false)
 }
 const selected=()=>[...S.sel].map(id=>{const [r,c]=id.split('-').map(Number);return {id,r,c,label:'R'+(r+1)+' · S'+(c+1),price:priceOf(S.ev.sections[S.sec],r)}});
 const total=()=>selected().reduce((n,x)=>n+x.price,0);
+function quickSeat(){
+ const s=S.ev.sections[S.sec],{r,c}=preview,id=r+'-'+c;
+ const sold=S.taken.has(id),button=$('#quickSelect');
+ $('#sectionNumber').textContent=s.no;
+ $('#standName').textContent=s.name;
+ $('#rowNumber').textContent='Row '+(r+1)+'  ·  Seat '+(c+1)+'  ·  '+(sold?'Sold':money(priceOf(s,r)));
+ button.textContent=S.taken.size===dimOf(S.sec)[0]*dimOf(S.sec)[1]?'Sold out · Map':sold?'Other seats':S.sel.has(id)?'Review seats':S.sel.size>=8?'Seat map':'Select seat';
+ const [rows,cols]=dimOf(S.sec);
+ $('#prevSeat').disabled=!r&&!c;
+ $('#nextSeat').disabled=r===rows-1&&c===cols-1
+}
+function stepSeat(delta){
+ const [rows,cols]=dimOf(S.sec),n=preview.r*cols+preview.c+delta;
+ if(n<0||n>=rows*cols)return;
+ focusSeat(S.sec,Math.floor(n/cols),n%cols,reduceMotion()?.01:.3);quickSeat()
+}
+$('#prevSeat').onclick=()=>stepSeat(-1);
+$('#nextSeat').onclick=()=>stepSeat(1);
+$('#quickSelect').onclick=()=>{
+ const id=preview.r+'-'+preview.c;
+ if(!S.taken.has(id)&&S.sel.size<8){S.sel.add(id);previewOnly=false}
+ wideView(false);drawSeats();
+ seatPanel.querySelector('.current')?.scrollIntoView({block:'nearest'})
+};
 function drawSeats(initial=false){
+ quickSeat();
  const s=S.ev.sections[S.sec],[rows,cols]=dimOf(s.i),vip=s.t===2;
  const soldOut=S.taken.size===rows*cols;
  if(soldOut)previewOnly=true;

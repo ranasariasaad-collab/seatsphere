@@ -158,7 +158,7 @@ function skyDome(){
  vec3 c=mix(vec3(.93,.94,.94),vec3(.13,.40,.70),pow(y,.52));
  c=mix(c,vec3(.98,.98,.98),smoothstep(.48,.78,cloud)*.92);
  c+=vec3(1.,.90,.72)*(.18*pow(sun,9.)+.7*pow(sun,240.));
- vec3 nightSky=mix(vec3(.085,.157,.28),vec3(.003,.012,.046),pow(y,.48));
+ vec3 nightSky=mix(vec3(.49,.316,.349),vec3(.023,.053,.147),smoothstep(.015,.31,y));
  nightSky+=vec3(.055,.076,.113)*smoothstep(.42,.81,cloud);
  nightSky+=step(.9985,h(floor(530.*dir.xz)))*.39*smoothstep(.12,.74,y);
  gl_FragColor=vec4(mix(c,nightSky,nightMix),1.);
@@ -674,7 +674,7 @@ function focusSeat(i,r,c,duration){
  preview={i,r,c};const pos=seatPos(i,r,c);
  const point=V(0,.55,0);
  $('#viewLabel').textContent='Sec '+S.ev.sections[i].no+'  ·  Row '+(r+1)+'  ·  Seat '+(c+1);
- fly(pos,point,cam.aspect<1?78:67,duration);
+ fly(pos,point,cam.aspect<1?78:67,duration);if(duration>.8)tw.lift=G.userData.top*.68;
 }
 function export4K(){
  if(S.mode!=='seat'||!preview)return;
@@ -734,7 +734,7 @@ function frame(){requestAnimationFrame(frame);
  if(S.mode==='orbit'&&!tw&&previousView===view&&orbitStamp===[O.th,O.ph,O.r,hov,night].join('/'))return;
  orbitStamp=[O.th,O.ph,O.r,hov,night].join('/');
  previousView=tw?'':view;
- if(tw){let k=Math.min(1,(performance.now()-tw.t0)/tw.d);k=k*k*(3-2*k);cam.position.lerpVectors(tw.p0,tw.p1,k);look.lerpVectors(tw.l0,tw.l1,k);cam.fov=tw.f0+(tw.f1-tw.f0)*k;cam.updateProjectionMatrix();if(k===1)tw=null}
+ if(tw){let k=Math.min(1,(performance.now()-tw.t0)/tw.d);k=k*k*(3-2*k);cam.position.lerpVectors(tw.p0,tw.p1,k);look.lerpVectors(tw.l0,tw.l1,k);cam.fov=tw.f0+(tw.f1-tw.f0)*k;cam.updateProjectionMatrix();if(tw.lift)cam.position.y+=tw.lift*Math.sin(Math.PI*k);if(k===1)tw=null}
  else if(S.mode==='orbit'){cam.position.copy(orbitPos());look.set(0,O.y,0)}
  cam.lookAt(look);if(S.mode==='seat'){cam.rotateY(yaw.x);cam.rotateX(yaw.y)}const hideDetail=moving&&S.mode==='seat';
  if(hideDetail)for(const m of far)m.visible=false;

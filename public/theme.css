@@ -231,3 +231,60 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 @media(max-width:340px){.brand svg{margin-right:4px;width:26px}.brand{font-size:16px}#acct{gap:7px;font-size:11px}.chooser{font-size:11px}.date,#pick{padding:0 6px;gap:4px}.hint{font-size:9px}.sub{font-size:9px}.grid .price{font-size:8px}#vip .icon{width:12px}#dock small{font-size:9px}}
 
 @media (pointer:coarse){#modal,.chooser,#lightMode,.zoom,#exterior,#reset,#dock,#exitView,#viewTools,.pin,#tag,#notice,#profileMenu{backdrop-filter:none}}
+/* Keep the field unobstructed at seat level. */
+:root{--lime:#ffdc84;--gold:#ffc866;--glass:#14131ac9;--panel:#15151e}
+.top{background:linear-gradient(#05050be0,transparent);border:0;backdrop-filter:none}
+.brand{font:700 21px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.brand svg{width:27px;margin-right:7px}
+.chooser,#su,#lightMode,#lightMode button,#dock,#dock button,#rail button,.zoom,#exitView,#viewTools,#viewTools button,.pin,.cta{border-radius:6px}
+.chooser,#dock{background:#101016a8}
+#su{background:#ffffff12;color:#fff!important;border:var(--hair)}
+#shade{background:linear-gradient(#05050b98,transparent 26%,transparent 67%,#06050ad9)}
+#info h1{font-size:clamp(21px,2.35vw,37px);line-height:1.03;margin:5px 0 8px;max-width:14em}
+#info .sub{font-size:11px}
+#info .sport{font-size:10px}
+#tag{background:#0d0c14c9;border:none;border-radius:4px;color:#ffecce}
+#cinema{display:none}
+.panorama.inside:not(.media) #cinema{position:fixed;display:flex;justify-content:space-between;align-items:center;bottom:max(24px,env(safe-area-inset-bottom));left:var(--edge);right:var(--edge);pointer-events:none;z-index:3}
+.panorama.inside #shade{background:linear-gradient(#06050bc9,transparent 20%,transparent 65%,#06050bf0)}
+.panorama.inside:not(.media) #viewTools{top:20px;bottom:auto;left:50%;transform:translateX(-50%);border:0;background:none;box-shadow:none;backdrop-filter:none;padding:0;gap:6px}
+.panorama.inside:not(.media) #viewTools>div{display:none}
+.panorama #viewTools button,#quick button,#exitView{background:#0e0e16aa;border:var(--hair);min-height:40px;font-size:12px}
+.panorama #wide{margin:0}
+#quick,#sectionInfo{display:flex;align-items:center;gap:10px}
+#sectionInfo{color:white;text-shadow:0 2px 8px #000}
+#sectionNumber{font:700 46px/1 Barlow,sans-serif;letter-spacing:-.03em}
+#sectionInfo strong{display:block;text-transform:uppercase;font-size:12px;letter-spacing:.05em}
+#rowNumber{font-size:12px;color:#fff1d5;display:block;margin-top:4px}
+#quick{pointer-events:auto;gap:5px}
+#quick button{width:42px;height:44px;border-radius:5px}
+#quick #quickSelect{width:auto;padding:0 23px;background:#ffda81;letter-spacing:.045em;text-transform:uppercase}
+@media(min-width:900px) and (min-height:561px){
+ #dockWrap{bottom:20px;width:calc(100% - var(--edge) * 2);display:flex;justify-content:space-between;pointer-events:none}
+ #dock{padding:4px;pointer-events:auto}#dock button{min-height:46px;padding:0 14px;font-size:12px}
+ #info,#lightMode{top:83px}.hint{color:white;text-shadow:0 1px 5px black}
+ .top{height:69px}.chooser{height:38px}
+}
+@media(max-width:899px){
+ .panorama.inside:not(.media) #viewTools{left:12px;transform:none;top:61px;gap:5px}
+ .panorama.inside #exitView{top:12px;left:12px}
+ .panorama.inside #lightMode{top:12px;right:12px}
+ .panorama #viewTools button{padding:0 9px;min-height:36px}
+ #info h1{font-size:20px}
+}
+@media(max-width:600px){
+ .panorama.inside:not(.media) #cinema{display:grid;gap:16px;bottom:max(18px,env(safe-area-inset-bottom))}
+ #sectionNumber{font-size:39px}
+ #quick #quickSelect{flex:1}
+ .panorama.inside #shade{background:linear-gradient(#05040b9c,transparent 23%,transparent 58%,#07060afa)}
+ .brand{font-size:18px}
+ #info h1{font-size:18px}
+}
+@media(max-height:500px) and (min-width:601px){
+ .panorama.inside:not(.media) #viewTools{top:12px;left:50%;transform:translateX(-50%)}
+ .panorama.inside:not(.media) #cinema{bottom:12px}
+ #sectionNumber{font-size:34px}
+}
+
+@media(max-width:600px){.panorama.inside:not(.media) #cinema{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:900px){.panorama.inside:not(.media) #viewTools{top:12px}.panorama #exitView,.panorama #lightMode{top:12px}}
