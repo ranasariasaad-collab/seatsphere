@@ -163,7 +163,7 @@ function skyDome(){
  nightSky+=step(.9985,h(floor(530.*dir.xz)))*.39*smoothstep(.12,.74,y);
  gl_FragColor=vec4(mix(c,nightSky,nightMix),1.);
  }`});
- const o=new THREE.Mesh(g,m);o.renderOrder=-20;o.visible=false;G.userData.sky=o;G.add(o)
+ const o=new THREE.Mesh(g,m);o.renderOrder=100;o.visible=false;G.userData.sky=o;G.add(o)
 }
 // Bake individual seat colours and aisle shadows into the distant banks.
 // Geometry replaces the closest banks when the camera is in a row.
@@ -358,7 +358,7 @@ function build(st){
  const fascia=mat(id==='milan'||id==='bengaluru'||id==='delhi'?0xb6242d:cover==='weave'?0xb39555:0x515c65);
  const concrete=mat(0xa8a6a1),metal=mat(0x929ba1),dark=mat(0x202832),white=mat(0xe4e6e6),light=lit(0xfff9df),gold=mat(0xd8aa57);
  const sign=(label,bg,ink)=>lit(0xffffff,tex(1024,80,x=>{x.fillStyle=bg;x.fillRect(0,0,1024,80);x.fillStyle=ink;x.font='bold 46px Arial';x.textAlign='center';x.fillText(label,512,56,945)}));
- G.userData.fieldNight=night;const field=G.userData.field=add(new THREE.PlaneGeometry(a*2,b*2),lit(0xffffff,turf(cr)),V(0,.05,0));field.rotation.x=-Math.PI/2;
+ G.userData.fieldNight=night;const field=G.userData.field=add(new THREE.PlaneGeometry(a*2,b*2),lit(0xffffff,turf(cr)),V(0,.05,0));field.rotation.x=-Math.PI/2;field.renderOrder=-5;
 
  band(0,0,0,1.04,sign('SEATSPHERE     /     '+st.city.toUpperCase(),'#19293b','#dbe6f4'),30);
  band(0,0,1.04,1.65,concrete);band(depth,depth,H-.15,H+.8,dark);
@@ -575,11 +575,20 @@ function build(st){
  batchPanels(G.children.filter(m=>m.material===stairs));roof=batchPanels(roof);
  addBroadcastStudio();for(const o of roof)o.userData.sunColor=o.material.color.getHex();
  for(const [m,objects] of batch){
- const group=new THREE.InstancedMesh(cube,m,objects.length);
+ // Boxes are closed solids. Their interior faces are occluded.
+ const outer=m.clone();outer.color=m.color;outer.side=THREE.FrontSide;
+ const group=new THREE.InstancedMesh(cube,outer,objects.length);
  objects.forEach((o,i)=>{o.updateMatrix();group.setMatrixAt(i,o.matrix)});group.frustumCulled=false;G.add(group)
  }
  O.scale=(a+edge)*1.08;O.ph=.7;O.th=1.32;O.min=O.scale*1.16;O.max=O.scale*12;O.r=fit();O.y=top*.43;
- paint();resize()
+ paint();resize();
+ const venue=G;
+ const prepare=()=>{
+  if(G!==venue||S.mode!=='orbit'||tw||drag||nearGroup)return;
+  detailRows(0,true);
+  R.compile(sc,cam)
+ };
+ if(window.requestIdleCallback)requestIdleCallback(prepare,{timeout:1300});else setTimeout(prepare,180)
 }
 function fit(){
  const aspect=innerWidth/innerHeight;
@@ -595,13 +604,17 @@ function setChairs(on){
 }
 function applySeats(){paint()}
 
-function detailRows(){
- release(nearGroup);nearGroup=null;
+function detailRows(section=S.sec,warming=false){
+ if(nearGroup)nearGroup.visible=false;
  for(const m of meshes)m.visible=true;
- if(S.mode!=='seat'||mediaView)return;
- nearGroup=new THREE.Group();G.add(nearGroup);
- const sec=S.ev.sections[S.sec],vip=sec.t===2;
- const chairs=[],stone=new THREE.MeshLambertMaterial({color:0x8b8986,side:DS});
+ if(!warming&&(S.mode!=='seat'||mediaView))return;
+ if(!nearGroup){nearGroup=new THREE.Group();G.add(nearGroup)}
+ const sec=S.ev.sections[section],pool=nearGroup.userData;
+ nearGroup.visible=!warming;
+ if(!warming)meshes[section].visible=false;
+ if(pool.section===section)return;
+ pool.section=section;
+ const chairs=[];
  const pos=[],idx=[],uv=[];
 
  for(const s of S.ev.sections){
@@ -609,7 +622,7 @@ function detailRows(){
  if(s.i!==sec.i)continue;
  const [nr,nc]=dimOf(s.i),[d,h,w,rise]=steps[s.t],isBox=s.t===2;
  const subdivisions=w/nr>1.89?2:1,totalRows=nr*subdivisions;
- meshes[s.i].visible=false;
+
  const [a,b]=rng(s.p);
  for(let r=0;r<totalRows;r++){
  const v=r/totalRows,step=w/totalRows,mid=d+(r+.5)*step;
@@ -637,7 +650,13 @@ function detailRows(){
  }
  }
  const stepsG=new THREE.BufferGeometry();stepsG.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));stepsG.setIndex(idx);stepsG.computeVertexNormals();
- nearGroup.add(new THREE.Mesh(stepsG,stone));
+ if(pool.steps){pool.steps.geometry.dispose();pool.steps.geometry=stepsG}
+ else{
+  pool.steps=new THREE.Mesh(stepsG,new THREE.MeshLambertMaterial({color:0x8b8986,side:DS}));
+  nearGroup.add(pool.steps)
+ }
+ if(!pool.parts){
+ pool.parts=[];
  // Rounded seat backs with a bowed shell and a folded top lip.
  const shell=new THREE.PlaneGeometry(1,1,4,3),spos=shell.attributes.position;
  for(let i=0;i<spos.count;i++){
@@ -645,31 +664,60 @@ function detailRows(){
  spos.setXYZ(i,u*(1-.18*Math.pow(Math.abs(v*2),6)),v*.57-.052*Math.pow(2*u,6),z)
  }
  shell.computeVertexNormals();
- const shellFinish=tex(128,128,x=>{
+ // One texture upload for all section labels, preserving the 128px seat artwork.
+ const shellFinish=tex(1024,1024,x=>{
+ for(const section of S.ev.sections){
+ x.save();x.translate(128*(section.i%8),128*Math.floor(section.i/8));
  const g=x.createLinearGradient(0,0,0,128);
  g.addColorStop(0,'#ffffff');g.addColorStop(.06,'#eeeeee');g.addColorStop(.5,'#d9d9d9');g.addColorStop(1,'#8b8b8b');
  x.fillStyle=g;x.fillRect(0,0,128,128);
  x.strokeStyle='#ffffff73';x.lineWidth=2;x.beginPath();x.roundRect(7,6,114,119,14);x.stroke();
  x.fillStyle='#242c34';x.beginPath();x.roundRect(46,10,36,6,3);x.fill();x.strokeStyle='#ffffff70';x.stroke();
  for(let j=0;j<4;j++){x.fillStyle='#0003';x.beginPath();x.roundRect(21,52+j*7,86,2,1);x.fill()}
- x.fillStyle='#fff9';x.beginPath();x.roundRect(52,23,24,11,4);x.fill();x.fillStyle='#121212';x.font='bold 9px Arial';x.textAlign='center';x.save();x.translate(64,32);x.scale(-1,1);x.fillText(S.ev.sections[sec.i].no,0,0);x.restore();
+ x.fillStyle='#fff9';x.beginPath();x.roundRect(52,23,24,11,4);x.fill();x.fillStyle='#121212';x.font='bold 9px Arial';x.textAlign='center';x.save();x.translate(64,32);x.scale(-1,1);x.fillText(section.no,0,0);x.restore();
  for(const a of [12,116]){x.fillStyle='#575866';x.beginPath();x.arc(a,92,2.6,0,TAU);x.fill();x.fillStyle='#ffffff';x.fillRect(a-1,90,2,1)}
+ x.restore()
+ }
  });
- const dummy=new THREE.Object3D();
+ pool.finish=shellFinish;shellFinish.repeat.set(1/8,1/8);
+ R.initTexture(shellFinish);
  const part=(geo,z,y,scale,offset=0,color=null)=>{
- const m=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:color??0xffffff,side:DS,map:geo===shell?shellFinish:null}),chairs.length);
- chairs.forEach(({p,angle,colour,width,isBox},i)=>{
- dummy.position.copy(p);dummy.rotation.set(0,angle,0);dummy.translateZ(z);dummy.translateX(offset*width);dummy.position.y+=y;
- dummy.scale.set(width*scale[0]*(isBox&&offset!==0?2.2:1),scale[1]*(isBox?1.25:1),scale[2]);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);if(color===null)m.setColorAt(i,colour)
- });m.frustumCulled=false;nearGroup.add(m);return m
+  const material=new THREE.MeshLambertMaterial({color:color??0xffffff,side:geo===shell?DS:THREE.FrontSide,map:geo===shell?shellFinish:null});
+  const part={geo,material,z,y,scale,offset,tint:color===null};
+  pool.parts.push(part);return part
  };
- nearGroup.userData.places=chairs.map(chair=>[chair.row,chair.col]);
- nearGroup.userData.backs=part(shell,-.23,.741,[1,1,1]);
+ part(shell,-.23,.741,[1,1,1]);
  const cube=new THREE.BoxGeometry();
- nearGroup.userData.cushions=part(cube,0,.457,[.97,.085,.435]);part(cube,0,.217,[.2,.44,.15],0,0x252e35);
+ part(cube,0,.457,[.97,.085,.435]);part(cube,0,.217,[.2,.44,.15],0,0x252e35);
  part(cube,-.235,.62,[.76,.055,.055],0,0x343d47);
  for(const off of [-.49,.49])part(cube,.015,.635,[.086,.048,.42],off,0x263039);
- part(cube,.01,.018,[1.01,.014,.53],0,0x434347)
+ part(cube,.01,.018,[1.01,.014,.53],0,0x434347);
+ }
+ pool.finish.offset.set((section%8)/8, (7-Math.floor(section/8))/8);
+ pool.places=chairs.map(chair=>[chair.row,chair.col]);
+ // Reuse GPU buffers across visits, and write rigid transforms directly.
+ for(const chair of chairs){chair.cs=Math.cos(chair.angle);chair.sn=Math.sin(chair.angle)}
+ const matrix=new THREE.Matrix4();
+ for(const part of pool.parts){
+  const {geo,material,z,y,scale,offset,tint}=part;
+  let mesh=part.mesh;
+  if(!mesh||mesh.instanceMatrix.count<chairs.length){
+   if(mesh){nearGroup.remove(mesh);mesh.dispose()}
+   const capacity=Math.max(1024,THREE.MathUtils.ceilPowerOfTwo(chairs.length));
+   mesh=part.mesh=new THREE.InstancedMesh(geo,material,capacity);
+   mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);nearGroup.add(mesh)
+  }
+  mesh.count=chairs.length;
+  for(let i=0;i<chairs.length;i++){
+   const {p,cs,sn,width,isBox,colour}=chairs[i];
+   const dx=offset*width,sx=width*scale[0]*(isBox&&offset!==0?2.2:1),sy=scale[1]*(isBox?1.25:1);
+   matrix.set(cs*sx,0,sn*scale[2],p.x+sn*z+cs*dx, 0,sy,0,p.y+y, -sn*sx,0,cs*scale[2],p.z+cs*z-sn*dx, 0,0,0,1);
+   mesh.setMatrixAt(i,matrix);if(tint)mesh.setColorAt(i,colour)
+  }
+  mesh.instanceMatrix.needsUpdate=true;
+  if(tint)mesh.instanceColor.needsUpdate=true
+ }
+ pool.backs=pool.parts[0].mesh;pool.cushions=pool.parts[1].mesh
 }
 function focusSeat(i,r,c,duration){
  preview={i,r,c};const pos=seatPos(i,r,c);
@@ -747,11 +795,6 @@ function flyToStand(i,r,c){
 }
 function advanceFlight(f,now){
  const dt=f.last?Math.max(0,now-f.last):16;
- // Adapt once per flight, avoiding repeated framebuffer allocations on slow phones.
- if(!f.scaled&&f.elapsed>160&&f.elapsed<680&&dt>39){
-  f.scaled=true;
-  R.setPixelRatio(Math.max(.48,R.getPixelRatio()*.74))
- }
  f.last=now;
  // Avoid jumping past the stand if the GPU pauses for shader compilation.
  f.elapsed+=Math.min(dt,100);
@@ -773,32 +816,24 @@ function advanceFlight(f,now){
 }
 
 let previousView='',orbitStamp='';
-// Keep the camera still when idle. Restore full preview detail after movement.
-let moving=false;
+// Never reallocate the drawing surface on pointer or camera transitions.
 function resolution(){
  const w=Math.max(1,cv.clientWidth),h=Math.max(1,cv.clientHeight);
- const ratio=Math.min(devicePixelRatio,moving?1:1.65,Math.sqrt((moving?(innerWidth<740?350000:680000):2400000)/(w*h)));
+ const ratio=Math.min(devicePixelRatio,1.65,Math.sqrt(2400000/(w*h)));
  if(R.getPixelRatio()!==ratio)R.setPixelRatio(ratio)
 }
-function motionDetail(active){
- if(active===moving)return;
- moving=active;
- // Skip small background lights during a camera move.
- if(G?.userData.twinkles)G.userData.twinkles.visible=night&&!moving;
- previousView='';resolution();
-}
-function frame(){requestAnimationFrame(frame);
+function frame(stamp){requestAnimationFrame(frame);
  if(!$('#modal').hidden&&!tw)return;
- motionDetail(!!tw||drag);
+
  const view=[S.mode,venueSeq,S.sec,preview?.r,preview?.c,yaw.x,yaw.y,cv.width,cv.height,cam.fov].join('/');
  if(!tw&&S.mode==='seat'&&previousView===view)return;
  if(S.mode==='orbit'&&!tw&&previousView===view&&orbitStamp===[O.th,O.ph,O.r,hov,night].join('/'))return;
  orbitStamp=[O.th,O.ph,O.r,hov,night].join('/');
  previousView=tw?'':view;
- if(tw?.route)advanceFlight(tw,performance.now());
+ if(tw?.route)advanceFlight(tw,stamp??performance.now());
  else if(tw){let k=Math.min(1,(performance.now()-tw.t0)/tw.d);k=k*k*(3-2*k);cam.position.lerpVectors(tw.p0,tw.p1,k);look.lerpVectors(tw.l0,tw.l1,k);cam.fov=tw.f0+(tw.f1-tw.f0)*k;cam.updateProjectionMatrix();if(tw.lift)cam.position.y+=tw.lift*Math.sin(Math.PI*k);if(k===1)tw=null}
  else if(S.mode==='orbit'){cam.position.copy(orbitPos());look.set(0,O.y,0)}
- cam.lookAt(look);if(S.mode==='seat'){cam.rotateY(yaw.x);cam.rotateX(yaw.y)}const hideDetail=moving&&S.mode==='seat';
+ cam.lookAt(look);if(S.mode==='seat'){cam.rotateY(yaw.x);cam.rotateX(yaw.y)}const hideDetail=(!!tw||drag)&&S.mode==='seat';
  if(hideDetail)for(const m of far)m.visible=false;
  R.render(sc,cam);
  if(hideDetail)for(const [i,m] of far.entries())m.visible=meshes[i].visible;
@@ -806,7 +841,8 @@ function frame(){requestAnimationFrame(frame);
 function resize(){previousView="";
  const w=Math.max(1,cv.clientWidth),h=Math.max(1,cv.clientHeight);
  resolution();
- R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+ const size=R.getSize(new THREE.Vector2());
+ if(size.x!==w||size.y!==h)R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
  if(S.mode==='orbit'&&O.scale){O.r=fit();if(exterior)O.ph=innerWidth<innerHeight?1.255:1.42}
 }
 addEventListener('resize',resize);resize();
@@ -816,7 +852,7 @@ cv.addEventListener('pointerdown',e=>{drag=true;moved=0;px=e.clientX;py=e.client
 cv.addEventListener('pointermove',e=>{if(drag&&pts.size<2){const dx=e.clientX-px,dy=e.clientY-py;moved+=Math.abs(dx)+Math.abs(dy);px=e.clientX;py=e.clientY;lastT=performance.now();
   if(tw?.route)return;
   if(S.mode==='orbit'&&!tw){O.th-=dx*.006;O.ph=Math.max(.25,Math.min(exterior?1.49:1.28,O.ph-dy*.005))}else{yaw.x=yaw.x+dx*.005;yaw.y=Math.max(-1,Math.min(1.18,yaw.y+dy*.004))}return}
- if(S.mode!=='orbit'||tw||exterior)return;const i=pick(e),tg=$('#tag');if(i!==hov){hov=i;paint()}
+ if(S.mode!=='orbit'||tw||exterior||e.pointerType==='touch')return;const i=pick(e),tg=$('#tag');if(i!==hov){hov=i;paint()}
  if(i==null||e.pointerType==='touch'){tg.hidden=true;cv.style.cursor='grab'}
  else{const s=S.ev.sections[i];tg.hidden=false;tg.style.left=Math.min(e.clientX+12,innerWidth-223)+'px';tg.style.top=(e.clientY-40)+'px';tg.textContent=s.no+' · '+s.name+' · '+money(s.price);cv.style.cursor='pointer'}});
 cv.addEventListener('pointerleave',()=>{hov=null;$('#tag').hidden=true;paint()});
@@ -884,7 +920,7 @@ function grounds({add,mat,lit,box,beam,band,windows,edge,top,depth,H,deck,sill,i
  }
  })),0x86949c,0x171627);
  city.map.repeat.set(7,7);
- const base=add(new THREE.PlaneGeometry(4500,4500),city,V(0,-1,0));base.rotation.x=-Math.PI/2;
+ const base=add(new THREE.PlaneGeometry(4500,4500),city,V(0,-1,0));base.rotation.x=-Math.PI/2;base.renderOrder=95;
  band(edge,edge+24,-.15,-.15,out,38);
  band(edge+24,edge+30,-.18,-.18,green);
  band(edge+30,edge+47,-.24,-.24,asphalt,38);

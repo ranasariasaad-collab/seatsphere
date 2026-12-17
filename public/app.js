@@ -109,15 +109,10 @@ async function selectSec(i){
  seatPanel.hidden=false;
  paint();updateAppearance();resize();
  flyToStand(i,r,c);
- // Give the first camera frame priority over building the close-up chairs.
- const prepare=()=>{
-  if(token!==seatRequest)return;
-  detailRows();
-  for(const [j,m] of far.entries())m.visible=meshes[j].visible;
-  previousView=''
- };
- if(reduceMotion())prepare();
- else requestAnimationFrame(()=>requestAnimationFrame(prepare));
+ // Fill the prepared chair buffers before the first flight frame.
+ detailRows();
+ for(const [j,m] of far.entries())m.visible=meshes[j].visible;
+ previousView='';
  try{
   const data=await request;
   if(token!==seatRequest)return;
