@@ -1,0 +1,96 @@
+const express=require('express'),path=require('path'),fs=require('fs'),bcrypt=require('bcryptjs'),jwt=require('jsonwebtoken'),crypto=require('crypto');
+const PORT=process.env.PORT||3000,BRAND='SeatSphere',PROD=process.env.NODE_ENV==='production';
+if(PROD&&!process.env.JWT_SECRET)throw new Error('Set JWT_SECRET');
+const SECRET=process.env.JWT_SECRET||'dev-secret-change-me',BASE=(process.env.BASE_URL||`http://localhost:${PORT}`).replace(/\/$/,'');
+const DEV_OTP=process.env.OTP_DEV==='true'||(!PROD&&!process.env.SMS_PROVIDER),DEMO=process.env.DEMO_SOLD!=='false'; // DEMO_SOLD=false → no fake sold seats
+// ---------- database: Postgres when DATABASE_URL is set (hosting), otherwise SQLite file (localhost) ----------
+let Q;
+if(process.env.DATABASE_URL){const{Pool}=require('pg'),pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:/localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL)?false:{rejectUnauthorized:false}});
+ Q=async(s,p=[])=>{let i=0;return(await pool.query(s.replace(/\?/g,()=>'$'+ ++i),p)).rows}}
+else{const f=process.env.DB_FILE||path.join(__dirname,'seatsphere.db');let D;try{D=new(require('node:sqlite').DatabaseSync)(f)}catch{D=require('better-sqlite3')(f)}D.exec('PRAGMA journal_mode=WAL');
+ Q=async(s,p=[])=>/^\s*select/i.test(s)?D.prepare(s).all(...p):(D.prepare(s).run(...p),[])}
+const init=async()=>{for(const s of[
+ 'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE,phone TEXT UNIQUE,hash TEXT)',
+ 'CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,stadium TEXT NOT NULL,stadium_name TEXT,addr TEXT,event_date TEXT NOT NULL,sec INTEGER NOT NULL,sec_name TEXT,seats TEXT NOT NULL,total INTEGER NOT NULL,method TEXT,last4 TEXT,booked_at TEXT)',
+ 'CREATE TABLE IF NOT EXISTS seats(stadium TEXT,event_date TEXT,sec INTEGER,seat TEXT,booking_id TEXT,PRIMARY KEY(stadium,event_date,sec,seat))']) await Q(s)};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const slug=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const stadiums=require('./stadiums').map(r=>{const[name,city,country,sport,cap,addr]=r.split('|'),IN=country==='India';return{id:slug(name),name,city,country,sport,cap:+cap,addr,base:IN?(sport==='cricket'?900:500):(sport==='cricket'?2500:3500)}});
+// sections: 0-19 lower tier (front), 20-39 upper tier, 40-59 VIP suites. Front/sideline & VIP cost more.
+const N=20,TOT=3*N,ZN=['Sideline','Corner','End'],MUL=[[2.8,2,1.5],[1.5,1.2,1]],dims=i=>i>=2*N?[3,8]:[10,14];
+const zone=p=>{const s=Math.abs(Math.sin((p+.5)/N*2*Math.PI));return s>.75?0:s>.4?1:2};
+const sections=st=>Array.from({length:TOT},(_,i)=>{const p=i%N;if(i>=2*N)return{i,t:2,p,z:0,no:300+p+1,name:'VIP Suite',price:Math.round(st.base*6/10)*10};const t=i<N?0:1,z=zone(p);return{i,t,p,z,no:(t?200:100)+p+1,name:`${t?'Upper Tier':'Lower Front'} ${ZN[z]}`,price:Math.round(st.base*MUL[t][z]/10)*10}});
+const seatPrice=(sc,r)=>Math.round(sc.price*(r<3?1.15:1)/10)*10;
+const hash=s=>{let x=2166136261;for(const c of s)x=Math.imul(x^c.charCodeAt(0),16777619);return(x>>>0)/4294967296};
+const taken=async(sid,date,i)=>{const t=new Set,[R,C]=dims(i);if(DEMO)for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(hash(`${sid}${date}${i}${r}${c}`)<.2)t.add(r+'-'+c);
+ (await Q('SELECT seat FROM seats WHERE stadium=? AND event_date=? AND sec=?',[sid,date,i])).forEach(x=>t.add(x.seat));return t};
+const find=id=>stadiums.find(s=>s.id===id),okDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))&&d>=new Date().toISOString().slice(0,10);
+const newId=()=>Date.now().toString(36)+crypto.randomBytes(3).toString('hex');
+const sess=u=>({token:jwt.sign({id:u.id,name:u.name},SECRET,{expiresIn:'7d'}),user:{name:u.name,email:u.email||'',phone:u.phone||''}});
+const auth=(q,s,n)=>{try{q.u=jwt.verify((q.headers.authorization||'').slice(7),SECRET);n()}catch{s.status(401).json({error:'Please log in first'})}};
+const isDup=e=>/CONSTRAINT|23505/.test(e&&e.code||'');
+const A=f=>(rq,rs,n)=>f(rq,rs,n).catch(e=>{if(isDup(e))return rs.status(409).json({error:'Already exists'});console.error(e);rs.status(500).json({error:'Server error. Please try again.'})});
+const shape=r=>({id:r.id,stadiumName:r.stadium_name,addr:r.addr,date:r.event_date,secName:r.sec_name,seats:JSON.parse(r.seats),total:+r.total,method:r.method,last4:r.last4||undefined});
+// payment validation only. Card data is NEVER stored. Replace the "SIMULATED GATEWAY" step in /api/book with Razorpay / Stripe / PayU.
+const PM={upi:p=>/^[\w.-]{2,}@[a-z]{2,}$/i.test(p.upi||''),card:p=>/^\d{13,19}$/.test((p.card||'').replace(/\s/g,''))&&/^(0[1-9]|1[0-2])\/\d{2}$/.test(p.exp||'')&&/^\d{3,4}$/.test(p.cvv||''),netbanking:p=>!!p.bank,wallet:p=>!!p.wallet};
+
+const app=express();app.set('trust proxy',1);app.use(express.json({limit:'10kb'}));
+app.get('/healthz',(q,s)=>s.send('ok'));
+app.get('/api/stadiums',(q,s)=>s.json(stadiums));
+app.get('/api/event/:id/:date',(q,s)=>{const st=find(q.params.id);if(!st||!okDate(q.params.date))return s.status(400).json({error:'Invalid stadium or date'});s.json({stadium:st,sections:sections(st)})});
+app.get('/api/event/:id/:date/:sec',A(async(q,s)=>{const st=find(q.params.id),i=+q.params.sec;if(!st||!okDate(q.params.date)||!Number.isInteger(i)||i<0||i>=TOT)return s.status(400).json({error:'Invalid request'});const[rows,cols]=dims(i);s.json({rows,cols,taken:[...await taken(st.id,q.params.date,i)]})}));
+app.post('/api/signup',A(async(q,s)=>{const{name,email,password}=q.body||{};
+ if(!name||String(name).trim().length<2||!/^\S+@\S+\.\S+$/.test(email||'')||String(password||'').length<8)return s.status(400).json({error:'Enter your name, a valid email and a password of 8+ characters'});
+ const em=email.toLowerCase();if((await Q('SELECT id FROM users WHERE email=?',[em])).length)return s.status(409).json({error:'This email is already registered'});
+ const u={id:newId(),name:String(name).trim().slice(0,60),email:em};await Q('INSERT INTO users(id,name,email,hash) VALUES(?,?,?,?)',[u.id,u.name,em,await bcrypt.hash(String(password),10)]);s.json(sess(u))}));
+app.post('/api/login',A(async(q,s)=>{const{email,password}=q.body||{},[u]=await Q('SELECT * FROM users WHERE email=?',[String(email||'').toLowerCase()]);
+ if(!u||!u.hash||!(await bcrypt.compare(String(password||''),u.hash)))return s.status(401).json({error:'Wrong email or password'});s.json(sess(u))}));
+// ---------- Mobile number + OTP ----------
+// Production SMS: SMS_PROVIDER=twilio + TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM (India: DLT-registered sender/template, e.g. MSG91 – swap the fetch below).
+// Local testing: OTP is printed in the console and returned to the page (automatic when not in production).
+const otps=new Map(),normPhone=p=>{p=String(p||'').replace(/[\s()-]/g,'');if(/^\d{10}$/.test(p))p='+91'+p;return /^\+\d{10,15}$/.test(p)?p:null};
+const otpHash=(p,o)=>crypto.createHash('sha256').update(p+o+SECRET).digest('hex');
+async function sendSms(to,body){
+ if(process.env.SMS_PROVIDER==='twilio'){const r=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_SID}/Messages.json`,{method:'POST',headers:{Authorization:'Basic '+Buffer.from(process.env.TWILIO_SID+':'+process.env.TWILIO_TOKEN).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({To:to,From:process.env.TWILIO_FROM,Body:body})});if(!r.ok)throw new Error('SMS provider error '+r.status);return true}
+ if(DEV_OTP)return false;throw new Error('SMS provider not configured')}
+app.post('/api/otp/send',async(q,s)=>{const phone=normPhone(q.body&&q.body.phone);if(!phone)return s.status(400).json({error:'Enter a valid mobile number'});
+ const old=otps.get(phone);if(old&&Date.now()-old.at<30000)return s.status(429).json({error:'Please wait 30 seconds before requesting another OTP'});
+ const otp=String(crypto.randomInt(100000,1000000));
+ try{const sent=await sendSms(phone,`${otp} is your ${BRAND} login OTP. Valid for 5 minutes.`);otps.set(phone,{h:otpHash(phone,otp),exp:Date.now()+3e5,tries:0,at:Date.now()});
+  if(!sent)console.log(`[DEV OTP] ${phone}: ${otp}`);s.json(sent?{phone}:{phone,devOtp:otp})}catch(e){console.error(e.message);s.status(503).json({error:'Could not send OTP. Please try again later or use email login.'})}});
+app.post('/api/otp/verify',A(async(q,s)=>{const{otp,name}=q.body||{},phone=normPhone(q.body&&q.body.phone),r=phone&&otps.get(phone);
+ if(!r||r.exp<Date.now())return s.status(400).json({error:'OTP expired. Please request a new one.'});
+ if(++r.tries>5){otps.delete(phone);return s.status(429).json({error:'Too many attempts. Please request a new OTP.'})}
+ if(otpHash(phone,String(otp||''))!==r.h)return s.status(400).json({error:'Wrong OTP'});
+ let[u]=await Q('SELECT * FROM users WHERE phone=?',[phone]);
+ if(!u){if(!name||String(name).trim().length<2){r.tries--;return s.status(400).json({error:'New number – please enter your name to create your account'})}
+  u={id:newId(),name:String(name).trim().slice(0,60),phone};await Q('INSERT INTO users(id,name,phone) VALUES(?,?,?)',[u.id,u.name,phone])}
+ otps.delete(phone);s.json(sess(u))}));
+app.get('/api/me',auth,A(async(q,s)=>{const[u]=await Q('SELECT name,email,phone FROM users WHERE id=?',[q.u.id]);if(!u)return s.status(401).json({error:'Please log in first'});s.json({user:{name:u.name,email:u.email||'',phone:u.phone||''}})}));
+app.get('/api/bookings',auth,A(async(q,s)=>s.json((await Q('SELECT * FROM bookings WHERE user_id=? ORDER BY booked_at DESC',[q.u.id])).map(shape))));
+app.post('/api/book',auth,A(async(q,s)=>{const{stadium,date,sec,seats,method,pay}=q.body||{},st=find(stadium);
+ if(!st||!okDate(date)||!Number.isInteger(sec)||sec<0||sec>=TOT||!Array.isArray(seats)||!seats.length||seats.length>8)return s.status(400).json({error:'Invalid booking request'});
+ const[R,C]=dims(sec),ids=[...new Set(seats)];
+ if(!ids.every(x=>typeof x==='string'&&/^\d+-\d+$/.test(x)&&+x.split('-')[0]<R&&+x.split('-')[1]<C))return s.status(400).json({error:'Invalid seats'});
+ if(!PM[method]||!PM[method](pay||{}))return s.status(400).json({error:'Please check your payment details'});
+ const tk=await taken(st.id,date,sec);if(ids.some(x=>tk.has(x)))return s.status(409).json({error:'Some seats were just taken. Please pick others.'});
+ const sc=sections(st)[sec],total=ids.reduce((a,x)=>a+seatPrice(sc,+x.split('-')[0]),0),id='BK'+newId().toUpperCase();
+ try{await Q(`INSERT INTO seats(stadium,event_date,sec,seat,booking_id) VALUES ${ids.map(()=>'(?,?,?,?,?)').join(',')}`,ids.flatMap(x=>[st.id,date,sec,x,id]))}catch(e){if(isDup(e))return s.status(409).json({error:'Some seats were just taken. Please pick others.'});throw e}
+ /* ---- SIMULATED GATEWAY: charge `total` INR with a real provider here; on failure run DELETE FROM seats WHERE booking_id=? and return an error ---- */
+ const last4=method==='card'?pay.card.replace(/\s/g,'').slice(-4):null;
+ try{await Q('INSERT INTO bookings(id,user_id,stadium,stadium_name,addr,event_date,sec,sec_name,seats,total,method,last4,booked_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,q.u.id,st.id,st.name,st.addr,date,sec,`${sc.no} · ${sc.name}`,JSON.stringify(ids),total,method,last4,new Date().toISOString()])}catch(e){await Q('DELETE FROM seats WHERE booking_id=?',[id]);throw e}
+ s.json({booking:shape({id,stadium_name:st.name,addr:st.addr,event_date:date,sec_name:`${sc.no} · ${sc.name}`,seats:JSON.stringify(ids),total,method,last4})})}));
+
+// ---------- SEO ----------
+const page=fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8');
+const list='<ul>'+stadiums.map(x=>`<li><a href="/stadium/${x.id}">${esc(x.name)}, ${esc(x.city)}</a> – ${esc(x.addr)}</li>`).join('')+'</ul>';
+app.get('/index.html',(q,s)=>s.redirect(301,'/'));
+app.use(express.static(path.join(__dirname,'public'),{index:false}));
+app.get('/',(q,s)=>s.type('html').send(page.replace(/\{\{BASE\}\}/g,BASE).replace('<!--STADIUMS-->',list)));
+app.get('/robots.txt',(q,s)=>s.type('text').send(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${BASE}/sitemap.xml\n`));
+app.get('/sitemap.xml',(q,s)=>s.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${BASE}/</loc><priority>1.0</priority></url>${stadiums.map(x=>`<url><loc>${BASE}/stadium/${x.id}</loc><priority>0.7</priority></url>`).join('')}</urlset>`));
+app.get('/stadium/:id',(q,s)=>{const x=find(q.params.id);if(!x)return s.status(404).send('Stadium not found');
+ const t=`${x.name}, ${x.city} – 3D Seat Map & ${x.sport==='cricket'?'Cricket':'Football'} Tickets | ${BRAND}`,d=`Book tickets for ${x.name}, ${x.addr}. Capacity ${x.cap.toLocaleString('en-IN')}. Explore every section in 3D and see the view from your seat.`,url=`${BASE}/stadium/${x.id}`;
+ const ld=JSON.stringify({'@context':'https://schema.org','@type':'StadiumOrArena',name:x.name,url,maximumAttendeeCapacity:x.cap,address:{'@type':'PostalAddress',streetAddress:x.addr,addressLocality:x.city,addressCountry:x.country}}).replace(/</g,'\\u003c');
+ s.type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(t)}</title><meta name="description" content="${esc(d)}"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="canonical" href="${url}"><meta property="og:title" content="${esc(t)}"><meta property="og:description" content="${esc(d)}"><meta property="og:url" content="${url}"><script type="application/ld+json">${ld}</script></head><body style="font-family:system-ui;max-width:640px;margin:40px auto;padding:0 16px"><h1>${esc(x.name)}</h1><p>${esc(x.addr)} · ${x.sport} · capacity ${x.cap.toLocaleString('en-IN')}</p><p><a href="/?s=${x.id}">Open the 3D seat map and book tickets →</a></p></body></html>`)});
+init().then(()=>app.listen(PORT,()=>console.log(`${BRAND} running at ${BASE}`+(process.env.DATABASE_URL?' (Postgres)':' (SQLite)')))).catch(e=>{console.error(e);process.exit(1)});

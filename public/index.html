@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>3D Stadium Ticket Booking – Cricket &amp; Football Stadiums in India &amp; Worldwide | SeatSphere</title>
+<meta name="description" content="Pick your seat in an interactive 3D stadium. Book cricket and football tickets for stadiums across India and the world, preview the view from your seat and pay securely.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#05060d">
+<link rel="canonical" href="{{BASE}}/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="SeatSphere"><meta property="og:url" content="{{BASE}}/">
+<meta property="og:title" content="SeatSphere – Book stadium tickets in 3D"><meta property="og:description" content="Explore cricket and football stadiums in India and worldwide in 3D, choose your seat and book.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"SeatSphere","url":"{{BASE}}/"},{"@type":"WebSite","name":"SeatSphere","url":"{{BASE}}/"}]}</script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#05060d;color:#eef;font:14px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:12px;padding:14px 20px;pointer-events:none;z-index:2}.top>*{pointer-events:auto}
+.logo{letter-spacing:.22em;font-size:12px}h1{font-size:11px;font-weight:400;color:#9aa4b8;margin:2px 0;max-width:300px}
+.r{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+button{font:inherit;color:#fff;background:#ffffff14;border:1px solid #ffffff2a;border-radius:8px;padding:8px 12px;cursor:pointer}button:hover{background:#ffffff26}
+.cta{background:#ffc93c;color:#111;border-color:#ffc93c;font-weight:700;letter-spacing:.06em}.cta:hover{background:#ffd666}.cta:disabled{opacity:.35;cursor:default}
+.bl{position:fixed;left:20px;bottom:18px;z-index:2}.br{position:fixed;right:20px;bottom:18px;z-index:2}
+.info{position:fixed;left:20px;bottom:64px;z-index:2;pointer-events:none;max-width:60vw}.info b{font-size:40px;display:block;line-height:1;margin-bottom:4px}.info small{color:#aab}
+.tag{position:fixed;z-index:3;pointer-events:none;background:#000c;border:1px solid #fff4;border-radius:6px;padding:3px 8px;font-size:12px;transform:translate(14px,-30px);display:none}
+.seatp{position:fixed;right:16px;top:96px;bottom:76px;width:350px;background:#0b0d18f0;border:1px solid #ffffff22;border-radius:12px;padding:14px;z-index:3;overflow:auto}
+.grid{display:grid;grid-template-columns:24px repeat(14,1fr);gap:3px;margin:12px 0 8px;align-items:center}.grid i{font-size:9px;color:#889;font-style:normal}
+.grid button{padding:0;height:20px;border-radius:4px;font-size:9px;background:#2aa39a;border:0}.grid .x{background:#333;cursor:not-allowed;opacity:.45}.grid .on{background:#ffc93c;color:#111}
+.k{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 8px;vertical-align:middle}.g{background:#2aa39a}.y{background:#ffc93c}.x.k{background:#333}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}.modal[hidden]{display:none}
+.card{background:#10131f;border:1px solid #ffffff22;border-radius:14px;padding:20px;width:min(560px,100%);max-height:90vh;overflow:auto}.card h2{margin-top:0}
+input,select{width:100%;padding:9px;margin:4px 0 10px;background:#05060d;border:1px solid #ffffff33;border-radius:8px;color:#fff;font:inherit}label{display:block;font-size:12px;color:#aab}
+#dt{width:auto;margin:0;padding:6px 8px;color-scheme:dark}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #ffffff14;cursor:pointer}.row:hover{background:#ffffff0d}.row small{color:#99a}
+.er{color:#ff8a8a;min-height:1.2em;margin:0 0 8px}footer{position:fixed;bottom:4px;left:0;right:0;text-align:center;font-size:10px;color:#667;pointer-events:none;z-index:1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:700px){.seatp{top:auto;bottom:0;right:0;left:0;width:auto;height:54vh;border-radius:14px 14px 0 0}.info b{font-size:26px}h1{display:none}.top{padding:10px 12px}}
+html,body{height:100dvh}
+@media(max-width:700px){.top{flex-direction:column;align-items:stretch;gap:6px}.r{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center}.r #pick{flex:1 1 100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}button{min-height:40px}.info{bottom:62px;max-width:calc(100vw - 40px)}.bl{left:12px}.br{right:12px}.grid button{height:26px}.modal{align-items:flex-end;padding:0}.card{border-radius:14px 14px 0 0;width:100%;max-height:86vh}.req{top:150px;left:12px;width:calc(100vw - 24px)}}
+@media(max-height:520px){.info b{font-size:22px}.req{display:none}}
+#pick{max-width:62vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:700px){.r{flex-direction:row;flex-wrap:wrap;justify-content:flex-end}.top{flex-wrap:wrap}#dt{font-size:12px}.card{padding:14px}}@media(max-height:560px){.info b{font-size:22px}.seatp{top:70px;bottom:56px}}</style></head><body>
+<canvas id="c" aria-label="Interactive 3D stadium seat map"></canvas>
+<header class="top"><div><div class="logo"><b>SEATSPHERE</b></div><h1>Book tickets in 3D · cricket &amp; football stadiums in India and worldwide</h1></div>
+<div class="r"><button id="pick"></button><input id="dt" type="date" aria-label="Match date"><div id="acct"></div></div></header>
+<div id="tag" class="tag"></div><div id="info" class="info"></div>
+<div class="bl"><button id="list">Section list</button></div><div class="br"><button class="cta" id="see" disabled>SEE THE SEATS</button></div>
+<aside id="seatp" class="seatp" hidden></aside>
+<div id="modal" class="modal" hidden><div class="card" id="mc"></div></div>
+<nav class="sr" aria-label="All stadiums"><h2>Cricket and football stadiums you can book</h2><!--STADIUMS--></nav>
+<footer>Cricket &amp; football stadium tickets · India &amp; worldwide · prices in INR</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+let T=null;try{T=localStorage.getItem('t')}catch{}
+async function api(p,o={}){const r=await fetch('/api'+p,{method:o.method||'GET',headers:{'Content-Type':'application/json',...(T?{Authorization:'Bearer '+T}:{})},body:o.body?JSON.stringify(o.body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const nextSat=()=>{const d=new Date();d.setDate(d.getDate()+((6-d.getDay()+7)%7||7));return iso(d)};
+const S={list:[],st:null,date:nextSat(),ev:null,sec:null,sel:new Set(),taken:new Set(),user:null,mode:'orbit'};
+const fdate=()=>new Date(S.date+'T12:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const sprice=(s,r)=>Math.round(s.price*(r<3?1.15:1)/10)*10;
+
+/* ---------- 3D scene ---------- */
+const cv=$('#c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true}),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.3,4000);
+R.setPixelRatio(Math.min(devicePixelRatio,2.5));sc.background=new THREE.Color(0x05060d);sc.fog=new THREE.FogExp2(0x05060d,.0011);
+sc.add(new THREE.HemisphereLight(0xc8d8ff,0x241428,1.1));const dl=new THREE.DirectionalLight(0xffe2b8,.9);dl.position.set(120,200,80);sc.add(dl);
+const TI=[{s0:1.12,s1:1.48,y0:2,y1:17},{s0:1.58,s1:2.02,y0:23,y1:46},{s0:1.49,s1:1.6,y0:17.5,y1:22.5}],NS=20,GAP=.012,TAU=Math.PI*2;
+const spw=(v,e)=>Math.sign(v)*Math.abs(v)**e;
+let A={a:52,b:34,n:4},G=null,meshes=[],hov=null,TEX,CH,SB=[];
+const P=(th,s,y)=>new THREE.Vector3(s*A.a*spw(Math.cos(th),2/A.n),y,s*A.b*spw(Math.sin(th),2/A.n));
+const rng=p=>[p/NS*TAU+GAP,(p+1)/NS*TAU-GAP];
+function band(t,th0,th1,NT,uS,vS){const NR=6,pos=[],uv=[],idx=[];
+ for(let j=0;j<=NR;j++)for(let i=0;i<=NT;i++){const u=i/NT,v=j/NR,p=P(th0+(th1-th0)*u,t.s0+(t.s1-t.s0)*v,t.y0+(t.y1-t.y0)*v);pos.push(p.x,p.y,p.z);uv.push(u*uS,v*vS)}
+ for(let j=0;j<NR;j++)for(let i=0;i<NT;i++){const k=j*(NT+1)+i;idx.push(k,k+1,k+NT+1,k+1,k+NT+2,k+NT+1)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g}
+function seatTex(col){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#0b1618';x.fillRect(0,0,64,64);x.fillStyle=col;
+ for(let i=0;i<4;i++)for(let j=0;j<4;j++){x.beginPath();x.rect(i*16+2,j*16+3,12,10);x.fill()}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t}
+function drawPitch(c,cr){const x=c.getContext('2d'),w=c.width,h=c.height;x.fillStyle='#0f2a12';x.fillRect(0,0,w,h);
+ if(cr){x.save();x.beginPath();x.ellipse(w/2,h/2,w/2-4,h/2-4,0,0,7);x.clip();for(let i=0;i<16;i++){x.fillStyle=i%2?'#8fc41f':'#a5d62a';x.fillRect(0,i*h/16,w,h/16)}x.restore();
+  x.strokeStyle='#fff';x.lineWidth=5;x.beginPath();x.ellipse(w/2,h/2,w/2-4,h/2-4,0,0,7);x.stroke();x.fillStyle='#d9c27a';x.fillRect(w/2-w*.09,h/2-h*.04,w*.18,h*.08);x.strokeStyle='#fff7';x.beginPath();x.ellipse(w/2,h/2,w*.32,h*.32,0,0,7);x.stroke()}
+ else{for(let i=0;i<14;i++){x.fillStyle=i%2?'#8fc41f':'#a5d62a';x.fillRect(i*w/14,0,w/14,h)}x.strokeStyle='#fff';x.lineWidth=5;x.strokeRect(10,10,w-20,h-20);x.beginPath();x.moveTo(w/2,10);x.lineTo(w/2,h-10);x.stroke();x.beginPath();x.arc(w/2,h/2,h*.14,0,7);x.stroke();
+  for(const s of[0,1]){const bx=s?w-10:10,d=s?-1:1;x.strokeRect(Math.min(bx,bx+d*w*.16),h*.2,w*.16,h*.6);x.strokeRect(Math.min(bx,bx+d*w*.06),h*.36,w*.06,h*.28)}}}
+let HUE=170,seatMs=[],seatIdx={};
+const Y=new THREE.Vector3(0,1,0),dummy=new THREE.Object3D(),dimOf=i=>i>=2*NS?[3,8]:[10,14];
+const baseCol=s=>new THREE.Color().setHSL(HUE/360,s.t===2?.08:s.t?.35:.7,s.t===2?.1:s.t?.42:.4);
+const CHV=new THREE.Color(0x2fd4c4),CS=new THREE.Color(0xffc93c),CT=new THREE.Color(0x3a3a3a);
+function tex(w,h,f,rep){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=R.capabilities.getMaxAnisotropy();if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+function build(st){
+ if(G){sc.remove(G);G.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}})}
+ G=new THREE.Group();meshes=[];seatMs=[];seatIdx={};const cr=st.sport==='cricket';A={a:cr?72:52,b:cr?64:34,n:cr?2:4};const{a,b}=A;HUE=[...st.id].reduce((q,c)=>(q*31+c.charCodeAt(0))%360,7);
+ const add=(g,m,x,y,z,ry)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);if(ry)o.rotation.y=ry;G.add(o);return o},std=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o)),DS=THREE.DoubleSide;
+ add(new THREE.PlaneGeometry(6000,6000),new THREE.MeshBasicMaterial({color:0x090a12}),0,-.4,0).rotation.x=-Math.PI/2;
+ const gc=document.createElement('canvas');gc.width=gc.height=256;const gx=gc.getContext('2d'),gr=gx.createRadialGradient(128,128,10,128,128,128);gr.addColorStop(0,'rgba(255,140,170,.7)');gr.addColorStop(.5,'rgba(190,90,150,.25)');gr.addColorStop(1,'rgba(0,0,0,0)');gx.fillStyle=gr;gx.fillRect(0,0,256,256);
+ const gl=add(new THREE.PlaneGeometry(a*6,a*6),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(gc),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),0,.2,0);gl.rotation.x=-Math.PI/2;gl.scale.y=b/a;
+ const pc=document.createElement('canvas');pc.width=2048;pc.height=Math.round(2048*b/a);drawPitch(pc,cr);const pt=new THREE.CanvasTexture(pc);pt.anisotropy=R.capabilities.getMaxAnisotropy();
+ add(new THREE.PlaneGeometry(a*2,b*2),std(0xffffff,{map:pt,emissiveMap:pt,emissive:0xffffff,emissiveIntensity:.3,roughness:1}),0,.5,0).rotation.x=-Math.PI/2;
+ const conc=tex(128,128,(x,w,hh)=>{x.fillStyle='#6b6e75';x.fillRect(0,0,w,hh);for(let i=0;i<2500;i++){x.fillStyle=Math.random()<.5?'rgba(0,0,0,.09)':'rgba(255,255,255,.07)';x.fillRect(Math.random()*w,Math.random()*hh,2,2)}},1);
+ const glass=std(0x0d1a22,{metalness:.8,roughness:.2,emissive:0x2a1a0c,side:DS});
+ S.ev.sections.forEach(s=>{const[t0,t1]=rng(s.p),m=new THREE.Mesh(band(TI[s.t],t0,t1,8,3,3),s.t===2?glass:std(0xffffff,{map:conc,roughness:.9,side:DS}));m.userData.i=s.i;meshes.push(m);G.add(m)});
+ const tot=S.ev.sections.reduce((n,s)=>n+dimOf(s.i)[0]*dimOf(s.i)[1],0),iC=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.14,1),std(0xffffff,{roughness:.55}),tot),iB=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.8,.1),std(0xffffff,{roughness:.55}),tot);let k=0;
+ S.ev.sections.forEach(s=>{const[rows,cols]=dimOf(s.i),[t0,t1]=rng(s.p),t=TI[s.t],bc=baseCol(s);seatIdx[s.i]=k;
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const v=(r+.5)/rows,sr=t.s0+(t.s1-t.s0)*v,y=t.y0+(t.y1-t.y0)*v,th=t0+(t1-t0)*(c+.5)/cols,p=P(th,sr,y),w=Math.min(p.distanceTo(P(th+(t1-t0)/cols,sr,y))*.78,.95),ang=Math.atan2(-p.x,-p.z);
+   dummy.rotation.set(0,ang,0);dummy.scale.set(w,1,.7);dummy.position.set(p.x,y+.45,p.z);dummy.updateMatrix();iC.setMatrixAt(k,dummy.matrix);
+   dummy.scale.set(w,1,1);dummy.position.set(p.x,y+.9,p.z).add(new THREE.Vector3(0,0,-.35).applyAxisAngle(Y,ang));dummy.updateMatrix();iB.setMatrixAt(k,dummy.matrix);iC.setColorAt(k,bc);iB.setColorAt(k,bc);k++}});
+ iC.frustumCulled=iB.frustumCulled=false;seatMs=[iC,iB];G.add(iC,iB);
+ const lt=tex(512,16,(x,w,hh)=>{for(let i=0;i<16;i++){x.fillStyle='hsl('+(i*47%360)+',80%,50%)';x.fillRect(i*32,0,30,hh)}},1);lt.repeat.set(12,1);
+ add(band({s0:cr?1.08:1.05,s1:cr?1.08:1.05,y0:0,y1:1.1},0,TAU,120,1,1),new THREE.MeshBasicMaterial({map:lt,side:DS}),0,0,0);
+ const solid=(t,c,e,op)=>add(band(t,0,TAU,96,1,1),std(c,{emissive:e,side:DS,transparent:!!op,opacity:op||1}),0,0,0);
+ solid({s0:1.6,s1:1.6,y0:17,y1:23.5},0x15121b,0x3a2412);solid({s0:1.47,s1:1.47,y0:17,y1:23},0xa8d8ff,0,.22);solid({s0:2.08,s1:2.08,y0:56,y1:0},0x15131c,0x24131c);solid({s0:2.12,s1:1.62,y0:56,y1:50},0x9aa7bd,0,.18);
+ const ring=(s,y,col)=>{const pts=[];for(let i=0;i<=120;i++)pts.push(P(i/120*TAU,s,y));G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:col})))};
+ ring(2.09,3,0xff9a55);ring(2.09,12,0xff6f9c);ring(2.12,56,0xdde8ff);ring(1.62,50,0xdde8ff);ring(1.12,2.5,0xffc58a);
+ const sp=[];for(let i=0;i<80;i++){const th=i/80*TAU,u=P(th,2.12,56),v=P(th,1.62,50);sp.push(u.x,u.y,u.z,v.x,v.y,v.z)}
+ G.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(sp,3)),new THREE.LineBasicMaterial({color:0xaab4c8})));
+ const lp=[];for(let i=0;i<100;i++){const p=P(i/100*TAU,2.12,56.5);lp.push(p.x,p.y,p.z)}
+ G.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(lp,3)),new THREE.PointsMaterial({size:5,color:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})));
+ for(let q=0;q<4;q++){const p=P(Math.PI/4+q*Math.PI/2,2.3,0);add(new THREE.CylinderGeometry(.7,1.1,78,8),std(0x9aa0aa,{metalness:.6}),p.x,39,p.z);add(new THREE.BoxGeometry(14,7,1),new THREE.MeshBasicMaterial({color:0xfff6e0}),p.x*.97,79,p.z*.97).lookAt(0,40,0)}
+ const wh=std(0xffffff);
+ if(cr){[-1,1].forEach(sx=>{[-.11,0,.11].forEach(z=>add(new THREE.CylinderGeometry(.03,.03,.72,6),std(0xf5ead0),sx*10.06,.86,z));add(new THREE.BoxGeometry(2,7,16),std(0xf2f2f2),sx*a*1.06,4,0)});add(new THREE.BoxGeometry(14,2,2.2),std(0x1b2a3a,{transparent:true,opacity:.7}),-14,1.5,-b*1.1);add(new THREE.BoxGeometry(14,2,2.2),std(0x1b2a3a,{transparent:true,opacity:.7}),14,1.5,-b*1.1)}
+ else{[-1,1].forEach(sx=>{[-3.66,3.66].forEach(z=>add(new THREE.CylinderGeometry(.07,.07,2.44,8),wh,sx*a,1.72,z));add(new THREE.CylinderGeometry(.07,.07,7.32,8),wh,sx*a,2.94,0).rotation.x=Math.PI/2;add(new THREE.BoxGeometry(2,2.44,7.32),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.25,wireframe:true}),sx*(a+1),1.72,0);add(new THREE.BoxGeometry(14,2,2.2),std(0x1b2a3a,{transparent:true,opacity:.7}),sx*10,1.5,-37)})}
+ const NC=3200,cp=new Float32Array(NC*3),cc=new Float32Array(NC*3);for(let i=0;i<NC;i++){const r=a*3+Math.random()*a*10,th=Math.random()*TAU,w=Math.random();cp.set([Math.cos(th)*r,.6,Math.sin(th)*r*.9],i*3);cc.set(w<.6?[1,.85,.6]:w<.85?[.7,.8,1]:[1,.5,.6],i*3)}
+ const cg=new THREE.BufferGeometry();cg.setAttribute('position',new THREE.BufferAttribute(cp,3));cg.setAttribute('color',new THREE.BufferAttribute(cc,3));
+ G.add(new THREE.Points(cg,new THREE.PointsMaterial({size:2.6,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})));
+ sc.add(G);O.r=a*3.5;O.min=a*1.7;O.max=a*9;paint()}
+function paint(){if(!seatMs.length)return;S.ev.sections.forEach(s=>{const[rows,cols]=dimOf(s.i),k0=seatIdx[s.i],bc=baseCol(s),act=s.i===S.sec;
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const id=r+'-'+c;let cl=s.i===hov?CHV:bc;if(act)cl=S.mode==='seat'?(S.taken.has(id)?CT:S.sel.has(id)?CS:bc):CS;seatMs.forEach(m=>m.setColorAt(k0+r*cols+c,cl))}});seatMs.forEach(m=>m.instanceColor.needsUpdate=true)}
+/* ---------- camera ---------- */
+const O={th:.9,ph:.95,r:182,y:6,min:90,max:470},look=new THREE.Vector3(0,6,0),yaw={x:0,y:0};let tw=null,drag=false,moved=0,px=0,py=0,lastT=0;
+const orbitPos=()=>new THREE.Vector3(O.r*Math.sin(O.ph)*Math.cos(O.th),O.y+O.r*Math.cos(O.ph),O.r*Math.sin(O.ph)*Math.sin(O.th));
+function fly(pos,lk,fov,dur){tw={p0:cam.position.clone(),l0:look.clone(),f0:cam.fov,p1:pos,l1:lk,f1:fov,t0:performance.now(),d:dur*1000};yaw.x=yaw.y=0}
+function seatPos(i,r,c){const s=S.ev.sections[i],t=TI[s.t],[rows,cols]=dimOf(i),[t0,t1]=rng(s.p),th=t0+(t1-t0)*(c+.5)/cols,v=(r+.5)/rows;return P(th,t.s0+(t.s1-t.s0)*v,t.y0+(t.y1-t.y0)*v+1.2)}
+const flySeat=(i,r,c,d)=>fly(seatPos(i,r,c),new THREE.Vector3(0,3,0),68,d);
+function frame(){requestAnimationFrame(frame);
+ if(tw){let k=Math.min(1,(performance.now()-tw.t0)/tw.d);k=k*k*(3-2*k);cam.position.lerpVectors(tw.p0,tw.p1,k);look.lerpVectors(tw.l0,tw.l1,k);cam.fov=tw.f0+(tw.f1-tw.f0)*k;cam.updateProjectionMatrix();if(k===1)tw=null}
+ else if(S.mode==='orbit'){if(!drag&&performance.now()-lastT>2500)O.th+=.0005;cam.position.copy(orbitPos());look.set(0,6,0)}
+ cam.lookAt(look);if(S.mode==='seat'){cam.rotateY(yaw.x);cam.rotateX(yaw.y)}R.render(sc,cam)}
+function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+const RC=new THREE.Raycaster(),M=new THREE.Vector2();
+function pick(e){const b=cv.getBoundingClientRect();M.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);RC.setFromCamera(M,cam);const h=RC.intersectObjects(meshes)[0];return h?h.object.userData.i:null}
+cv.addEventListener('pointerdown',e=>{drag=true;moved=0;px=e.clientX;py=e.clientY;lastT=performance.now();cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(drag&&pts.size<2){const dx=e.clientX-px,dy=e.clientY-py;moved+=Math.abs(dx)+Math.abs(dy);px=e.clientX;py=e.clientY;lastT=performance.now();
+  if(S.mode==='orbit'&&!tw){O.th-=dx*.006;O.ph=Math.max(.25,Math.min(1.35,O.ph-dy*.005))}else{yaw.x=Math.max(-1.1,Math.min(1.1,yaw.x+dx*.004));yaw.y=Math.max(-.4,Math.min(.4,yaw.y+dy*.003))}return}
+ if(S.mode!=='orbit'||tw)return;const i=pick(e),tg=$('#tag');if(i!==hov){hov=i;paint()}
+ if(i==null){tg.style.display='none';cv.style.cursor='grab'}else{const s=S.ev.sections[i];tg.style.display='block';tg.style.left=e.clientX+'px';tg.style.top=e.clientY+'px';tg.textContent=s.no+' · '+s.name+' · '+money(s.price);cv.style.cursor='pointer'}});
+cv.addEventListener('pointerup',e=>{drag=false;if(moved<6&&S.mode==='orbit'&&!tw){const i=pick(e);if(i!=null)selectSec(i)}});
+cv.addEventListener('wheel',e=>{if(S.mode==='orbit'){O.r=Math.max(O.min,Math.min(O.max,O.r*(1+e.deltaY*.001)));lastT=performance.now();e.preventDefault()}},{passive:false});
+
+const pts=new Map();let pd=0;
+cv.addEventListener('pointerdown',e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);pd=0});
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd&&S.mode==='orbit'){O.r=Math.max(O.min,Math.min(O.max,O.r*pd/d));moved=99}pd=d}});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,e=>{pts.delete(e.pointerId);pd=0}));
+/* ---------- UI ---------- */
+const mod=h=>{$('#mc').innerHTML=h;$('#modal').hidden=false},close=()=>{$('#modal').hidden=true};
+$('#modal').onclick=e=>{if(e.target.id==='modal')close()};addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+function info(){const s=S.sec!=null?S.ev.sections[S.sec]:null;$('#info').innerHTML=s?`<b>${s.no}</b>${esc(s.name)}<br><small>${esc(S.st.name)} · from ${money(s.price)} per seat</small>`:`<b style="font-size:24px">${esc(S.st.name)}</b><small>${esc(S.st.addr)}<br>${fdate()} · select a section on the stadium</small>`;$('#see').disabled=s==null}
+function selectSec(i){S.sec=i;paint();info()}
+async function pickStadium(st){S.st=st;S.sec=null;S.sel.clear();S.mode='orbit';$('#seatp').hidden=true;$('#see').hidden=false;
+ try{S.ev=await api(`/event/${st.id}/${S.date}`)}catch(e){return alert(e.message)}
+ build(st);cam.fov=45;cam.updateProjectionMatrix();tw=null;$('#pick').textContent=`${st.name} · ${st.city} ▾`;$('#dt').value=S.date;
+ document.title=`${st.name}, ${st.city} – 3D Seat Map & Tickets | SeatSphere`;try{history.replaceState(null,'','?s='+st.id)}catch{}info()}
+$('#dt').min=iso(new Date());$('#dt').onchange=e=>{if(e.target.value){S.date=e.target.value;pickStadium(S.st)}};
+$('#pick').onclick=()=>{mod(`<h2>Choose a stadium</h2><input id="q" placeholder="Search stadium, city or country"><div class="two"><select id="sp"><option value="">Cricket &amp; Football</option><option value="cricket">Cricket</option><option value="football">Football</option></select><select id="rg"><option value="">India &amp; World</option><option value="in">India</option><option value="w">Outside India</option></select></div><div id="ls"></div>`);
+ const draw=()=>{const q=$('#q').value.toLowerCase(),sp=$('#sp').value,rg=$('#rg').value;$('#ls').innerHTML=S.list.filter(s=>(!sp||s.sport===sp)&&(!rg||(rg==='in')===(s.country==='India'))&&(s.name+s.city+s.country).toLowerCase().includes(q)).map(s=>`<div class="row" data-id="${s.id}"><span><b>${esc(s.name)}</b> · ${s.sport}<br><small>${esc(s.addr)}</small></span><small>${s.cap.toLocaleString('en-IN')}</small></div>`).join('')||'<p>No stadium found.</p>'};
+ ['#q','#sp','#rg'].forEach(i=>$(i).oninput=draw);draw();$('#ls').onclick=e=>{const r=e.target.closest('.row');if(r){close();pickStadium(S.list.find(s=>s.id===r.dataset.id))}}};
+$('#list').onclick=()=>{mod(`<h2>Sections · ${esc(S.st.name)}</h2><small>Lower front sections (closest to the pitch) cost the most.</small>`+[...S.ev.sections].sort((x,y)=>y.price-x.price).map(s=>`<div class="row" data-i="${s.i}"><span><b>${s.no}</b> · ${esc(s.name)}</span><span>${money(s.price)}</span></div>`).join(''));
+ $('#mc').onclick=e=>{const r=e.target.closest('.row');if(r){selectSec(+r.dataset.i);close()}}};
+$('#see').onclick=seatMode;
+async function seatMode(){const i=S.sec;if(i==null)return;S.sel.clear();try{S.taken=new Set((await api(`/event/${S.st.id}/${S.date}/${i}`)).taken)}catch(e){return alert(e.message)}
+ S.mode='seat';setChairs(true);$('#tag').style.display='none';{const dm=dimOf(i);flySeat(i,dm[0]>>1,dm[1]>>1,1.8)};$('#seatp').hidden=false;$('#see').hidden=true;drawSeats()}
+function backAll(){S.mode='orbit';S.sel.clear();setChairs(false);applySeats();$('#seatp').hidden=true;$('#see').hidden=false;paint();fly(orbitPos(),new THREE.Vector3(0,6,0),45,1.4)}
+function drawSeats(){applySeats();const sec=S.ev.sections[S.sec],ids=[...S.sel],tot=ids.reduce((a,x)=>a+sprice(sec,+x.split('-')[0]),0);
+ let h=`<h3 style="margin:0">${sec.no} · ${esc(sec.name)}</h3><small>${esc(S.st.name)} · row 1 is nearest the pitch · rows 1–3 cost 15% more</small><div class="grid">`;
+ const[RW,CL]=dimOf(S.sec);h=h.replace('class="grid"',`class="grid" style="grid-template-columns:24px repeat(${CL},1fr)"`);for(let r=0;r<RW;r++){h+=`<i>R${r+1}</i>`;for(let c=0;c<CL;c++){const id=r+'-'+c,x=S.taken.has(id);h+=`<button class="${x?'x':S.sel.has(id)?'on':''}" data-id="${id}" ${x?'disabled':''} title="Row ${r+1}, seat ${c+1} · ${money(sprice(sec,r))}">${c+1}</button>`}}
+ h+=`</div><small><span class="k g"></span>free<span class="k y"></span>yours<span class="k x"></span>sold</small><p>${ids.length?ids.map(x=>{const[r,c]=x.split('-');return`Row ${+r+1} Seat ${+c+1}`}).join(', ')+`<br><b style="font-size:18px">${money(tot)}</b>`:'Pick up to 8 seats. Tap a seat to preview the view from it.'}</p><button class="cta" id="buy" ${ids.length?'':'disabled'}>BUY TICKETS</button> <button id="back">← All sections</button>`;$('#seatp').innerHTML=h;paint()}
+$('#seatp').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='back')return backAll();if(b.id==='buy')return checkout();const id=b.dataset.id;if(!id)return;
+ if(S.sel.has(id))S.sel.delete(id);else{if(S.sel.size>=8)return;S.sel.add(id);const[r,c]=id.split('-');flySeat(S.sec,+r,+c,.9)}drawSeats()};
+
+/* ---------- account / checkout ---------- */
+function acct(){$('#acct').innerHTML=S.user?`<small>${esc(S.user.name)}</small> <button id="mt">My tickets</button> <button id="lo">Log out</button>`:`<button id="li">Log in</button> <button id="su">Sign up</button>`;
+ if(S.user){$('#mt').onclick=tickets;$('#lo').onclick=()=>{T=null;S.user=null;try{localStorage.removeItem('t')}catch{}acct()}}else{$('#li').onclick=()=>authForm('login');$('#su').onclick=()=>authForm('signup')}}
+async function me(){if(T)try{S.user=(await api('/me')).user}catch{T=null}acct()}
+function authForm(mode,done,ph,hint){const L=mode==='login';
+ if(mode==='otp'){mod(`<h2>Log in with mobile number</h2><label>Mobile number<input id="ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210" value="${esc(ph||'')}" ${ph?'readonly':''}></label>${ph?`<label>Name (only for new users)<input id="an" autocomplete="name"></label><label>6-digit OTP<input id="ot" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>`:''}<p class="er" style="color:#ffc93c">${esc(hint||'')}</p><p id="er" class="er"></p><button class="cta" id="go">${ph?'VERIFY &amp; CONTINUE':'SEND OTP'}</button> ${ph?'<button id="rs">Resend OTP</button> ':''}<button id="sw">Use email instead</button>`);
+  const send=async n=>{const j=await api('/otp/send',{method:'POST',body:{phone:n}});authForm('otp',done,j.phone,j.devOtp?`Demo mode: your OTP is ${j.devOtp} (no SMS is sent).`:'OTP sent by SMS. It is valid for 5 minutes.')};
+  $('#sw').onclick=()=>authForm('login',done);
+  if($('#rs'))$('#rs').onclick=async()=>{try{await send(ph)}catch(e){$('#er').textContent=e.message}};
+  $('#go').onclick=async()=>{$('#er').textContent='';try{if(!ph)return await send($('#ph').value);const j=await api('/otp/verify',{method:'POST',body:{phone:ph,otp:$('#ot').value,name:$('#an').value}});T=j.token;try{localStorage.setItem('t',T)}catch{}S.user=j.user;acct();done?done():close()}catch(e){$('#er').textContent=e.message}};return}
+ mod(`<h2>${L?'Log in':'Create your account'}</h2>${L?'':'<label>Name<input id="an" autocomplete="name"></label>'}<label>Email<input id="ae" type="email" autocomplete="email"></label><label>Password<input id="ap" type="password" autocomplete="${L?'current-password':'new-password'}" placeholder="At least 8 characters"></label><p id="er" class="er"></p><button class="cta" id="go">${L?'LOG IN':'SIGN UP'}</button> <button id="sw">${L?'New here? Sign up':'Have an account? Log in'}</button> <button id="so">Use mobile number + OTP</button>`);
+ $('#sw').onclick=()=>authForm(L?'signup':'login',done);$('#so').onclick=()=>authForm('otp',done);
+ $('#go').onclick=async()=>{try{const j=await api('/'+mode,{method:'POST',body:{name:$('#an')?$('#an').value:undefined,email:$('#ae').value,password:$('#ap').value}});T=j.token;try{localStorage.setItem('t',T)}catch{}S.user=j.user;acct();done?done():close()}catch(e){$('#er').textContent=e.message}}}
+function checkout(){if(!S.user)authForm('login',pay);else pay()}
+function pay(){const sec=S.ev.sections[S.sec],ids=[...S.sel],tot=ids.reduce((a,x)=>a+sprice(sec,+x.split('-')[0]),0);
+ mod(`<h2>Payment</h2><p>${esc(S.st.name)} · ${fdate()}<br>${sec.no} · ${esc(sec.name)} · ${ids.length} seat(s) · <b>${money(tot)}</b></p><label>Payment method<select id="pm"><option value="upi">UPI</option><option value="card">Credit / Debit card</option><option value="netbanking">Net banking</option><option value="wallet">Wallet</option></select></label><div id="pf"></div><p id="er" class="er"></p><button class="cta" id="pay">PAY ${money(tot)}</button>`);
+ const F={upi:'<label>UPI ID<input id="upi" placeholder="yourname@bank"></label>',card:'<label>Card number<input id="card" inputmode="numeric" autocomplete="cc-number"></label><div class="two"><label>Expiry<input id="exp" placeholder="MM/YY"></label><label>CVV<input id="cvv" type="password" inputmode="numeric"></label></div>',
+  netbanking:'<label>Bank<select id="bank"><option value="">Select bank</option>'+['State Bank of India','HDFC Bank','ICICI Bank','Axis Bank','Kotak Mahindra Bank','Punjab National Bank'].map(b=>`<option>${b}</option>`).join('')+'</select></label>',
+  wallet:'<label>Wallet<select id="wallet"><option value="">Select wallet</option><option>Paytm</option><option>PhonePe</option><option>Amazon Pay</option></select></label>'};
+ const sh=()=>$('#pf').innerHTML=F[$('#pm').value];$('#pm').onchange=sh;sh();
+ $('#pay').onclick=async()=>{const v=id=>$('#'+id)?$('#'+id).value:'';$('#pay').disabled=true;
+  try{const j=await api('/book',{method:'POST',body:{stadium:S.st.id,date:S.date,sec:S.sec,seats:ids,method:$('#pm').value,pay:{upi:v('upi'),card:v('card'),exp:v('exp'),cvv:v('cvv'),bank:v('bank'),wallet:v('wallet')}}});ticket(j.booking);
+   S.sel.clear();S.taken=new Set((await api(`/event/${S.st.id}/${S.date}/${S.sec}`)).taken);drawSeats()}catch(e){$('#er').textContent=e.message;$('#pay').disabled=false}}}
+function ticket(b){mod(`<h2>🎟️ Booking confirmed</h2><p><b>Booking ID: ${esc(b.id)}</b></p><p>${esc(b.stadiumName)}<br><small>${esc(b.addr)}</small></p><p>${new Date(b.date+'T12:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}<br>${esc(b.secName)}<br>${b.seats.map(x=>{const[r,c]=x.split('-');return`Row ${+r+1} Seat ${+c+1}`}).join(', ')}</p><p><b>Total paid: ${money(b.total)}</b> via ${esc(b.method)}${b.last4?' ····'+b.last4:''}</p><button class="cta" id="ok">DONE</button>`);$('#ok').onclick=close}
+async function tickets(){try{const l=await api('/bookings');mod(`<h2>My tickets</h2>`+(l.map(b=>`<div class="row"><span><b>${esc(b.stadiumName)}</b><br><small>${b.date} · ${esc(b.secName)} · ${b.seats.length} seat(s)<br>${esc(b.id)}</small></span><span>${money(b.total)}</span></div>`).join('')||'<p>No bookings yet.</p>'))}catch(e){alert(e.message)}}
+
+(async()=>{S.list=await api('/stadiums');const q=new URLSearchParams(location.search).get('s');await pickStadium(S.list.find(x=>x.id===q)||S.list[0]);me();frame()})();
+</script></body></html>

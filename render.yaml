@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: seatsphere
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --omit=optional
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: BASE_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DEMO_SOLD
+        value: "false"
