@@ -1,4 +1,4 @@
-const room=new URLSearchParams(location.search).get('room');let show;if(room&&!localStorage.ssDevice)localStorage.ssDevice=crypto.randomUUID().replaceAll('-','');async function demoView(){const r=await fetch('/api/demo',{method:'POST',headers:{'Content-Type':'application/json','x-demo-key':localStorage.getItem('ssDevice')},body:JSON.stringify({action:'view',id:room})});show=await r.json();if(!r.ok)throw Error(show.error);return show}
+const room=new URLSearchParams(location.search).get('room');let show;if(room&&!localStorage.ssDevice)localStorage.ssDevice=crypto.randomUUID().replaceAll('-','');async function eventView(){const r=await fetch('/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':localStorage.getItem('ssDevice')},body:JSON.stringify({action:'view',id:room})});show=await r.json();if(!r.ok)throw Error(show.error);return show}
 const icons={
  search:'M17 17l5 5M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0',
  calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h2',
@@ -101,12 +101,12 @@ async function selectSec(i,target){
  const stand=S.ev.sections[i];
  hov=null;S.sec=i;S.mode='seat';S.sel.clear();S.taken=new Set();
  previewOnly=false;exterior=false;
- const request=room?demoView().then(o=>({taken:[...o.held,...o.sold,...o.blocked].filter(x=>x.startsWith(i+'-')).map(x=>x.split('-').slice(1).join('-'))})):api('/event/'+S.st.id+'/'+S.date+'/'+i);
+ const request=room?eventView().then(o=>({taken:[...o.held,...o.sold,...o.blocked].filter(x=>x.startsWith(i+'-')).map(x=>x.split('-').slice(1).join('-'))})):api('/event/'+S.st.id+'/'+S.date+'/'+i);
  document.body.classList.add('inside','panorama','approaching','checking');
  $('#sectionNumber').textContent=stand.no;
  $('#standName').textContent=stand.name;
  $('#rowNumber').textContent='Checking availability…';
- $('#renderNote').textContent='Simulated view · Drag to look around';
+ $('#renderNote').textContent='3D preview · Drag to look around';
  $('#wide').innerHTML=icon('list')+'Seat map';
  $('#wide').setAttribute('aria-label','Show seat map');
  seatPanel.hidden=false;
@@ -273,7 +273,7 @@ function acct(){
  item('toggleMode','sun','Switch day / night')+item('lo','right','Log out');
  $('#myProfile').onclick=()=>mod('My profile','<div class="pass"><h3>'+esc(user.name)+'</h3><p>'+esc(user.email||'No email linked')+'</p><p>'+esc(user.phone||'No mobile number linked')+'</p></div>');
  $('#allTickets').onclick=tickets;
- $('#myEvents').onclick=()=>location.href='/demo.html';
+ $('#myEvents').onclick=()=>location.href='/events';
  if(!room)$('#findVenue').onclick=()=>$('#pick').click();
  $('#standGuide').onclick=()=>showSections(-1);
  $('#vipMenu').onclick=()=>showSections(2);
@@ -364,10 +364,10 @@ function authForm(mode,done,mobile=false,phone='',hint=''){
  }catch(e){er.textContent=e.message}finally{go.disabled=false}
  }
 }
-function checkout(){if(room){location.href='/demo.html?id='+encodeURIComponent(room)+'&seats='+[...S.sel].map(k=>S.sec+'-'+k).join(',');return}if(!S.user)authForm('login',pay);else pay()}
+function checkout(){if(room){location.href='/events?id='+encodeURIComponent(room)+'&seats='+[...S.sel].map(k=>S.sec+'-'+k).join(',');return}if(!S.user)authForm('login',pay);else pay()}
 function pay(){
  const s=S.ev.sections[S.sec],ids=[...S.sel],sum=total();
- mod('Review tickets','<div class="pass"><div class="sport">'+esc(S.st.sport)+' · '+shortDate(S.date)+'</div><h3>'+esc(S.st.name)+'</h3><small>'+s.no+' · '+esc(s.name)+'</small><hr>'+selected().map(x=>'<div class="spread"><span>Row '+(x.r+1)+' · Seat '+(x.c+1)+'</span><b>'+money(x.price)+'</b></div>').join('')+'<hr><div class="spread"><b>Total</b><strong>'+money(sum)+'</strong></div></div><label>Demo payment method<select id="pm"><option value="upi">UPI</option><option value="card">Credit / debit card</option><option value="netbanking">Net banking</option><option value="wallet">Wallet</option></select></label><p class="help">Simulated booking. No money will be charged. This ticket does not grant entry to a real event.</p><p id="er" role="alert"></p><button id="pay" class="cta">Confirm booking · '+money(sum)+'</button>');
+ mod('Review tickets','<div class="pass"><div class="sport">'+esc(S.st.sport)+' · '+shortDate(S.date)+'</div><h3>'+esc(S.st.name)+'</h3><small>'+s.no+' · '+esc(s.name)+'</small><hr>'+selected().map(x=>'<div class="spread"><span>Row '+(x.r+1)+' · Seat '+(x.c+1)+'</span><b>'+money(x.price)+'</b></div>').join('')+'<hr><div class="spread"><b>Total</b><strong>'+money(sum)+'</strong></div></div><label>Payment preference<select id="pm"><option value="upi">UPI</option><option value="card">Credit / debit card</option><option value="netbanking">Net banking</option><option value="wallet">Wallet</option></select></label><p class="help">No payment will be collected. This reservation does not grant venue entry.</p><p id="er" role="alert"></p><button id="pay" class="cta">Confirm reservation · '+money(sum)+'</button>');
  $('#pay').onclick=async()=>{
  booking=true;$('#pay').disabled=true;
  try{
@@ -380,7 +380,7 @@ function pay(){
  };let dismissAfter=false
 }
 function ticket(b){
- mod('Demo ticket','<div class="pass"><div class="sport">'+shortDate(b.date)+'</div><h3>'+esc(b.stadiumName)+'</h3><small>'+esc(b.addr)+'</small><hr><h4>'+esc(b.secName)+'</h4>'+b.seats.map(x=>{const[r,c]=x.split('-');return '<p>Row '+(+r+1)+' · Seat '+(+c+1)+'</p>'}).join('')+'<hr><div class="spread"><b>'+esc(b.id)+'</b><strong>'+money(b.total)+'</strong></div></div><p class="help">Saved to My tickets. Simulated booking only.</p><button id="ok" class="cta">Done</button>');
+ mod('Your reservation','<div class="pass"><div class="sport">'+shortDate(b.date)+'</div><h3>'+esc(b.stadiumName)+'</h3><small>'+esc(b.addr)+'</small><hr><h4>'+esc(b.secName)+'</h4>'+b.seats.map(x=>{const[r,c]=x.split('-');return '<p>Row '+(+r+1)+' · Seat '+(+c+1)+'</p>'}).join('')+'<hr><div class="spread"><b>'+esc(b.id)+'</b><strong>'+money(b.total)+'</strong></div></div><p class="help">Saved to My tickets. No charge · Not valid for venue entry.</p><button id="ok" class="cta">Done</button>');
  $('#ok').onclick=dismiss
 }
 async function tickets(){
@@ -391,7 +391,7 @@ async function tickets(){
 (async()=>{
  acct();me();
  try{S.list=await api('/stadiums');const q=new URLSearchParams(location.search).get('s');if(room){
- await demoView();const link=$('#studioLink');link.textContent='← Event';link.href='/demo.html?id='+encodeURIComponent(room);
+ await eventView();const link=$('#studioLink');link.textContent='← Event';link.href='/events?id='+encodeURIComponent(room);
  $('.chooser').style.display='none';$('.brand').onclick=()=>location.href=link.href;
  await pickStadium(S.list.find(s=>s.id===show.stadium),show.date);eventLayers();if(show.time>='18:00'&&!night)setLight(true);
  const seat=new URLSearchParams(location.search).get('seat');if(seat&&/^(?:[0-9]|[1-5][0-9])-\d-\d{1,2}$/.test(seat)){const [i,r,c]=seat.split('-').map(Number);if(r<dimOf(i)[0]&&c<dimOf(i)[1])selectSec(i,{r,c})}
@@ -414,7 +414,7 @@ function eventLayers(){
   }
   paint();previousView=''
  }
- $('#heat').onclick=async()=>{heat=!heat;mode=0;$('#heat').textContent=heat?'Demand ✓':'Demand';$('#sunClock').textContent='Sun';tint();if(heat){toast('Green = available • Red = full');try{await demoView();tint()}catch{}}};
+ $('#heat').onclick=async()=>{heat=!heat;mode=0;$('#heat').textContent=heat?'Demand ✓':'Demand';$('#sunClock').textContent='Sun';tint();if(heat){toast('Green = available • Red = full');try{await eventView();tint()}catch{}}};
  $('#sunClock').onclick=()=>{heat=false;$('#heat').textContent='Demand';mode=(mode+1)%4;$('#sunClock').textContent=['Sun','10 am','1 pm','4 pm'][mode];if(mode){if(night)setLight(false);toast('Illustrative • Gold = exposed • Blue = shade')}tint()};
  $('#crowd').onclick=()=>{
  if(!crowd){

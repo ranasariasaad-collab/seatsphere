@@ -12,15 +12,15 @@ function ticketsPDF(e,items){
  doc.on('data',d=>data.push(d)).on('end',()=>resolve(Buffer.concat(data))).on('error',reject);
  (async()=>{for(const [i,t] of items.entries()){
  if(i)doc.addPage();
- doc.rect(0,0,420,100).fill('#091e30').fillColor('#65f5cd').font('Helvetica-Bold').fontSize(12).text('SEATSPHERE     /     DEMO PASS',28,24);
+ doc.rect(0,0,420,100).fill('#091e30').fillColor('#65f5cd').font('Helvetica-Bold').fontSize(12).text('SEATSPHERE     /     RESERVATION',28,24);
  doc.fillColor('white').fontSize(16).text(e.title,28,49,{width:365,height:45});
  doc.fillColor('#102838').fontSize(13).text(e.venue,28,120).font('Helvetica').text(e.date+'   '+e.time+' IST     /     Gate '+gate(t.i),28,160);
  doc.font('Helvetica-Bold').fontSize(16).text('Stand '+t.no+'     Row '+(t.r+1)+'     Seat '+(t.c+1),28,194);
- doc.fontSize(11).text(t.name+'   |   INR '+t.price+'   |   '+t.method,28,226);
+ doc.fontSize(11).text(t.name+'   |   INR '+t.price+'   |   Preference: '+t.method,28,226);
  doc.image(await QR.toBuffer(t.code,{width:480}),108,252,{width:204});
  doc.font('Courier').text(t.code,28,470,{align:'center',width:364});
  doc.font('Helvetica').text(t.extra+'    /    Order '+t.order,28,499);
- doc.text('Simulation only. No real entry or payment.',28,535);
+ doc.text('No payment collected. Not valid for venue entry.',28,535);
  }doc.end()})().catch(reject)
  })
 }
@@ -59,12 +59,12 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser})=>{
 
  const limits=new Map();
  setInterval(()=>limits.clear(),60000).unref();
- app.post(['/api/demo','/api/admin'],async(req,res)=>{
+ app.post(['/api/demo','/api/reservations','/api/admin'],async(req,res)=>{
  const studio=req.path==='/api/admin';
  res.set('Cache-Control','no-store');
  try{
- const b=req.body||{},a=b.action,key=req.get('x-demo-key')||'';
- check(/^[a-f0-9]{32}$/.test(key),'Open the demo again');
+ const b=req.body||{},a=b.action,key=req.get('x-event-key')||req.get('x-demo-key')||'';
+ check(/^[a-f0-9]{32}$/.test(key),'Reopen the event');
  const actor=hash(key),ip=req.ip+':'+a;
  check(['owned','create','publish','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR','sheetLink','sheetOff','sheetRead','sheetAck','category'].includes(a));
  const count=(limits.get(ip)||0)+1;limits.set(ip,count);
@@ -120,9 +120,9 @@ if(a==='category'){check(admin);e.category=b.value?clean(b.value,60):'';audit('V
 if(a==='sheetRead'||a==='sheetAck'){
  check(e.sheet&&key===e.sheet.key,'Sheets access revoked');
  if(a==='sheetRead'){
- const rows=[['Ticket ID','Order','Event','Stadium','Category','Date','Stand','Row','Seat','Guest (demo)','Amount INR','Payment (demo)','Status','Booked UTC','Entry UTC','Refund UTC','Net INR','Extras']];
+ const rows=[['Ticket ID','Order','Event','Stadium','Category','Date','Stand','Row','Seat','Guest','Amount INR','Payment preference','Status','Booked UTC','Entry UTC','Cancelled UTC','Reservation value INR','Extras']];
  const stamp=t=>t?new Date(t).toISOString():'';
- for(const t of e.tickets)rows.push([t.id,t.order,e.title,e.venue,e.category||find(e.stadium).sport,e.date,t.no,t.r+1,t.c+1,t.name,t.price,t.method,t.cancelled?'Refunded':t.entry?'Entered':'Confirmed',stamp(t.at),stamp(t.entry),stamp(t.cancelled),t.cancelled?0:t.price,t.extra]);
+ for(const t of e.tickets)rows.push([t.id,t.order,e.title,e.venue,e.category||find(e.stadium).sport,e.date,t.no,t.r+1,t.c+1,t.name,t.price,t.method,t.cancelled?'Cancelled':t.entry?'Entered':'Confirmed',stamp(t.at),stamp(t.entry),stamp(t.cancelled),t.cancelled?0:t.price,t.extra]);
  return res.json({rows,revision:row.rev});
  }
  check(integer(b.revision,0,row.rev)&&Array.isArray(b.pairs)&&b.pairs.length<=60);
@@ -136,7 +136,7 @@ if(a==='sheetRead'||a==='sheetAck'){
 if(a==='linkQR'){
  check(b.kind==='fan'||admin&&b.kind==='gate');
  const link=process.env.BASE_URL||'http://localhost:'+(process.env.PORT||3000);
- return res.json({image:await QR.toDataURL(link.replace(/\/$/,'')+'/demo.html?id='+e.id+(b.kind==='gate'?'&gate=1#gate='+e.gate:''),{width:340})})
+ return res.json({image:await QR.toDataURL(link.replace(/\/$/,'')+'/events?id='+e.id+(b.kind==='gate'?'&gate=1#gate='+e.gate:''),{width:340})})
  }
  if(a==='gateKey'){check(admin);e.gate=id();audit('Gate link rotated')}
  if(a==='delete'){check(admin);await Q('DELETE FROM judge_events WHERE id=?',[b.id]);cached=null;return res.json({})}
@@ -153,7 +153,7 @@ if(a==='linkQR'){
  const seats=b.seats;
  check(Array.isArray(seats)&&seats.length>=1&&seats.length<=8&&new Set(seats).size===seats.length,'Select 1 to 8 seats');
  check(mine.filter(t=>!t.cancelled).length+seats.length<=8,'Eight active tickets per browser per event');
- check(e.holds.length<100,'Demo limit reached');
+ check(e.holds.length<100,'Too many simultaneous holds. Please retry shortly.');
  const prices=seats.map(k=>{const {i,r}=validSeat(k);check(!busy.includes(k)||own?.seats.includes(k),'Seat just reserved. Choose another.');return stands[i].rowPrices[r]});
  if(b.quote!==undefined)check(Array.isArray(b.quote)&&prices.length===b.quote.length&&prices.every((p,j)=>p===b.quote[j]),'Ticket prices changed. Review your seats again.');
  out={seats,prices,owner:actor,until:now+300000,order:id().slice(0,12)};e.holds.push(out)
@@ -164,20 +164,20 @@ if(a==='linkQR'){
  check(own&&own.order===b.order,'Hold expired. Choose seats again.');
  check(Array.isArray(b.names)&&b.names.length===own.seats.length);
  check(['UPI','Card','Bank','Split'].includes(b.method));
- check(!e.age||b.verified,'Complete demo age check');
+ check(!e.age||b.verified,'Confirm each attendee is 18 or older');
  check(!b.comp||admin);
  const extras=(b.food?150:0)+(b.park?100:0);
- const extra=[b.food?'Snack box':'',b.park?'Parking':''].filter(Boolean).join(' + ')||'Admission';
+ const extra=[b.food?'Snack box':'',b.park?'Parking':''].filter(Boolean).join(' + ')||'Seat reservation';
  own.seats.forEach((seat,j)=>{
  const {i,r,c}=validSeat(seat),name=clean(b.names[j],30);
- check(!/\d/.test(name),'Use fictional names only. Never enter ID numbers.');
- e.tickets.push({id:id(),order:own.order,owner:actor,seat,i,r,c,no:stands[i].no,name,price:b.comp?0:own.prices[j]+(j?0:extras),extra:j?'Admission':extra,method:b.comp?'Guest':b.method,verified:!!b.verified,code:e.id.slice(0,8)+'-'+id(),at:now})
+ check(!/\d/.test(name),'Use a nickname without numbers. Do not enter ID details.');
+ e.tickets.push({id:id(),order:own.order,owner:actor,seat,i,r,c,no:stands[i].no,name,price:b.comp?0:own.prices[j]+(j?0:extras),extra:j?'Seat reservation':extra,method:b.comp?'Guest':b.method,verified:!!b.verified,code:e.id.slice(0,8)+'-'+id(),at:now})
  });
  e.holds=e.holds.filter(h=>h!==own);audit('Confirmed '+own.order+' • '+own.seats.length+' seats');out={order:own.order}
  }
  if(a==='cancel'||a==='transfer'){
  check(ticket&&(ticket.owner===actor||admin)&&!ticket.cancelled&&!ticket.entry,'Invalid or used pass');
- if(a==='cancel'){ticket.cancelled=now;delete ticket.invite;audit('Refunded INR '+ticket.price+' • '+ticket.order)}
+ if(a==='cancel'){ticket.cancelled=now;delete ticket.invite;audit('Cancelled INR '+ticket.price+' • '+ticket.order)}
  else{check(ticket.owner===actor);ticket.invite=id();out={invite:ticket.invite};audit('Transfer requested')}
  }
  if(a==='claim'){
@@ -199,12 +199,12 @@ if(a==='linkQR'){
  if(a==='qr'){check(items.includes(ticket));return res.json({image:await QR.toDataURL(ticket.code,{width:320})})}
  const pdf=await ticketsPDF(e,items);
  if(a==='pdf')return res.type('pdf').send(pdf);
- check(mailReady,'Demo inbox only');
+ check(mailReady,'Email delivery is unavailable. Download your PDF.');
  let user;try{user=await signedUser((req.headers.authorization||'').slice(7))}catch{}
  check(user?.id,'Sign in with Google first');
  const [contact]=await Q('SELECT users.email FROM users JOIN google_accounts ON users.id=google_accounts.uid WHERE users.id=?',[user.id]);
  check(contact?.email,'A linked Google account is required');
- const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.DEMO_FROM,to:[contact.email],subject:'SeatSphere demo ticket',text:'Your simulated booking is attached. No real admission or payment.',attachments:[{filename:'SeatSphere.pdf',content:pdf.toString('base64')}]})});
+ const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.DEMO_FROM,to:[contact.email],subject:'Your SeatSphere reservation',text:'Your reservation is attached. No payment was collected. This PDF is not valid for venue entry.',attachments:[{filename:'SeatSphere.pdf',content:pdf.toString('base64')}]})});
  check(sent.ok,'Email unavailable. Download the PDF.');return res.json({sent:true})
  }
  for(const w of [...e.wait]){

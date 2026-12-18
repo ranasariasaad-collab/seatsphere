@@ -106,3 +106,42 @@ dialog:has(#arenaQuery){width:min(580px,96vw);padding:clamp(14px,3vw,24px);backg
 .scanBox #result:not(:empty){padding:14px;background:#081826;border:1px solid var(--line);border-radius:10px}
 .scanBox #result h2{margin:0}
 @media(max-width:345px){.seatTiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+/* Event and ticket surfaces */
+body{background:radial-gradient(ellipse at 50% 0,#10273a 0,transparent 42rem),#07121c}
+header .logo{display:flex;align-items:center;font-weight:700;letter-spacing:.06em}
+.logo svg{width:34px;height:34px;margin-right:9px;color:#f9cd75;border-radius:0}
+#stage{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(105deg,#112536 20%,#0d3640 100%);border-color:#26545c}
+#stage:before,#stage:after{content:"";position:absolute;z-index:-1;pointer-events:none;transform:rotate(-28deg);border-radius:50%}
+#stage:before{right:-7%;top:-70%;width:47%;height:190%;background:repeating-radial-gradient(ellipse,transparent 0 8px,#84edd51a 9px 10px);mask-image:radial-gradient(ellipse,transparent 29%,#000 32% 67%,transparent 70%)}
+#stage:after{right:2%;top:-22%;width:30%;height:135%;border:1px solid #7cfbce31;box-shadow:0 0 90px #42ffbd1c}
+#stage h1{letter-spacing:-.015em;line-height:1.08}
+#stage .row .btn,#stage .row button{background:#0c2133df}
+#stage .row .btn:hover,#stage .row button:hover{border-color:var(--mint)}
+nav{scrollbar-width:thin}
+nav button:not(.active){background:transparent;border-color:transparent;color:#b5c8d6}
+nav button:not(.active):hover{background:#132b3d}
+footer{border-top:1px solid var(--line);margin-top:34px;padding:20px 0 32px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:12px}
+footer a{font-weight:700;color:#e6f2ff}
+.eyebrow{color:var(--mint);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.15em;margin:2px 0 16px}
+.reservation{display:grid;align-items:start;gap:18px;grid-template-columns:1.2fr 1fr}
+.reservation h2{margin:0 0 10px}
+.reservation .row h2{margin:0}
+.reservation label{margin-top:8px}
+.reservation article{margin:0}
+#timer{padding:6px 14px;font-weight:bold;font-variant-numeric:tabular-nums;border-radius:24px;background:#ffc85914;border:1px solid #ffd86d54}
+.summaryCard{background:linear-gradient(155deg,#163641,#0c1a28 72%);border-color:#325660}
+.summaryCard button{display:block;width:100%;margin:12px 0}
+.summaryCard button:not(.primary){background:transparent;color:#c4d5e1}
+.valueLine{border-top:1px dashed #4a677c;margin-top:18px;padding-top:16px}
+.scopeNotice{background:#0c1a25;border-left:3px solid #ffd071;padding:12px 14px;border-radius:5px;color:#d3e3f2;font-size:13px;margin:18px 0}
+.ticketCard{border-top:3px solid var(--mint);background:linear-gradient(155deg,#17313d 0%,#0f1d2c 65%)}
+.ticketCard .row:first-child{margin:0 0 18px}.ticketCard h2{margin-bottom:5px}
+.stub{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;border-block:1px dashed #436477;padding:16px 0;margin:18px 0}
+.stub div+div{border-left:1px solid #314c60}.stub small{margin-bottom:5px}.stub strong{font-size:27px}
+@media(max-width:740px){.reservation{grid-template-columns:minmax(0,1fr)}.logo svg{width:26px;height:26px;margin-right:5px}#stage:before{width:90%;opacity:.6;right:-36%}#stage:after{display:none}header{gap:6px}header button{margin-left:0}}
+@media(max-width:360px){.logo{font-size:17px}header button{padding-inline:9px}}
+@media print{body,.ticketCard,.summaryCard{background:white;color:black}.scopeNotice{color:black;background:white}}
+
+
+#stage>small{text-transform:uppercase}

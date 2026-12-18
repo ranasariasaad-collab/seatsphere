@@ -1,5 +1,5 @@
 'use strict';
-const $=q=>document.querySelector(q),esc=s=>String(s??'').replace(/[<>&"']/g,x=>'&#'+x.charCodeAt(0)+';'),rs=n=>'₹'+n.toLocaleString('en-IN'),params=new URLSearchParams(location.search),id=params.get('id'),base=location.origin+'/demo.html?id='+id;
+const $=q=>document.querySelector(q),esc=s=>String(s??'').replace(/[<>&"']/g,x=>'&#'+x.charCodeAt(0)+';'),rs=n=>'₹'+n.toLocaleString('en-IN'),params=new URLSearchParams(location.search),id=params.get('id'),base=location.origin+'/events?id='+id;
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
 const device=localStorage.ssDevice||=token(),frag=new URLSearchParams(location.hash.slice(1));
 if(frag.has('gate'))sessionStorage['gate'+id]=frag.get('gate');
@@ -7,7 +7,7 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
 const studio=/^\/admin\/?$/.test(location.pathname);
 if(studio){
  document.title='SeatSphere • Admin';
- const homeLink=$('header a[href="/demo.html"]');homeLink.href='/admin';homeLink.textContent='Events';
+ const homeLink=$('header a[href="/events"]');homeLink.href='/admin';homeLink.textContent='Events';
  $('#language').hidden=true;
  const logout=document.createElement('button');logout.textContent='Sign out';logout.id='adminSignOut';$('header').append(logout);
  logout.onclick=async()=>{try{await ownerRequest('logout');location.replace('/admin')}catch(err){note(err.message)}};
@@ -18,7 +18,7 @@ let e,tab=gateMode?'Gate':params.get('tab')||(studio?'Dashboard':'Book'),clock=0
 const saved=()=>JSON.parse(localStorage.rooms||'{}'),remember=()=>{const a=saved();a[id]=e.title;localStorage.rooms=JSON.stringify(a)};
 function note(s){const t=$('#toast');if($('dialog').open){let v=$('#sheet .alert');if(!v){v=document.createElement('div');v.className='alert';$('#sheet').prepend(v)}v.textContent=s;return}t.textContent=s;t.hidden=false;clearTimeout(toastTime);toastTime=setTimeout(()=>t.hidden=true,4200)}
 async function api(action,data={}){
- const r=await fetch(studio?'/api/admin':'/api/demo',{method:'POST',headers:{'Content-Type':'application/json','x-demo-key':key||'',...(studio?{'X-SS-Admin':'1'}:{}),...(action==='mail'?{Authorization:'Bearer '+localStorage.t}:{})},body:JSON.stringify({id,action,...data})});
+ const r=await fetch(studio?'/api/admin':'/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':key||'',...(studio?{'X-SS-Admin':'1'}:{}),...(action==='mail'?{Authorization:'Bearer '+localStorage.t}:{})},body:JSON.stringify({id,action,...data})});
  if(studio&&r.status===401){location.reload();throw Error('Sign in again')}
  if(r.ok&&action==='pdf')return r.blob();
  const d=await r.json();if(!r.ok)throw Error(d.error);return d
@@ -35,11 +35,11 @@ const view=(seat='',text='Explore in 3D')=>`<a class="btn" href="/?room=${id}&se
 const pop=h=>{$('#sheet').innerHTML=h;$('dialog').showModal();$('dialog').scrollTop=0};
 $('#close').onclick=()=>$('dialog').close();
 $('dialog').onclose=()=>{stream?.getTracks().forEach(t=>t.stop());stream=null};
-function details(x={}){return input('title','Match or concert',x.title||'India vs Australia','text','required maxlength="55"')+`<div class="fields">${input('date','Date',x.date||new Date(Date.now()+86400000).toISOString().slice(0,10),'date')}${input('time','Time · IST',x.time||'19:30','time')}</div>`+check('age','18+ event · demo age check',x.age)}
+function details(x={}){return input('title','Match or concert',x.title||'India vs Australia','text','required maxlength="55"')+`<div class="fields">${input('date','Date',x.date||new Date(Date.now()+86400000).toISOString().slice(0,10),'date')}${input('time','Time · IST',x.time||'19:30','time')}</div>`+check('age','Require age confirmation (18+)',x.age)}
 const categories=()=>JSON.parse(localStorage.ssCategories||'[]');
 function sheets(){
  const s=e.sheet;
- return `<div class="cols"><article><h2>Google Sheets</h2><p>This event only · one row per ticket. Payments, check-ins, transfers and refunds update automatically while the event is active.</p>${s?`<b>${s.synced?'Last successful export '+new Date(s.synced).toLocaleString():'Waiting for Google authorization'}</b>
+ return `<div class="cols"><article><h2>Google Sheets</h2><p>This event only · one row per ticket. Bookings, check-ins, transfers and cancellations update automatically while the event is active.</p>${s?`<b>${s.synced?'Last successful export '+new Date(s.synced).toLocaleString():'Waiting for Google authorization'}</b>
  <div class="row"><a class="btn" href="${esc(s.url)}" target="_blank" rel="noreferrer">Open sheet ↗</a>${btn('refreshSheet','Refresh status')}</div>
  <ol><li>Copy your private script below.</li><li>Open <a target="_blank" rel="noreferrer" href="https://script.google.com/home/projects/create"><b>Google Apps Script ↗</b></a> using an account with sheet edit access.</li><li>Replace the blank project code, save and run <b>connectSeatSphere</b>. Review and approve the requested access.</li><li>Refresh status here. Keep the script private.</li></ol>
  <div class="row">${btn('copyScript','Copy private script','','primary')}${btn('sheetOff','Disconnect')}</div>`:form('sheetLink',input('url','Private Google Sheets URL',localStorage.ssSheetUrl||'','url'),'Prepare connection')}
@@ -48,7 +48,7 @@ function sheets(){
  ${form('category',input('value','Category for this event',e.category,'text','maxlength=60'),'Save category')}
  <p>To import categories, add a tab named <b>Stadium Categories</b> with <b>Stadium</b> in A1 and <b>Category</b> in B1. Use exact stadium names. Matching rows override manual labels on sync.</p>
  ${(s?.pairs||[]).map(([k,v])=>`<small>${esc(k)} · ${esc(v)}</small>`).join('')}
- <hr><small>Use Dashboard to review and refund tickets. Booking and entry decisions stay in SeatSphere. No QR or gate keys are exported.</small></article></div>`
+ <hr><small>Use Dashboard to review and cancel tickets. Booking and entry decisions stay in SeatSphere. No QR or gate keys are exported.</small></article></div>`
 }
 async function copyScript(){
  const sheet=e.sheet.url.split('/d/')[1].split('/')[0];
@@ -59,7 +59,7 @@ async function copyScript(){
 
 
 function fanHome(){
- $('#stage').innerHTML='<small>SEATSPHERE / BOX OFFICE</small><h1>Upcoming events</h1><p>Find a match, preview the view and book your seats. All times are in IST.</p><a href="/">Explore stadiums ↗</a>';
+ $('#stage').innerHTML='<small>SEATSPHERE / BOX OFFICE</small><h1>Upcoming events</h1><p>Choose an event and see the view from your seat. All times are in IST.</p><a href="/">Explore stadiums ↗</a>';
  $('#panel').innerHTML=`<div class="fields"><input id="searchEvents" type="search" aria-label="Search events" placeholder="Search match, venue or city"><select id="sportFilter" aria-label="Event category"><option value="">All categories</option></select></div><div class="row spread"><span id="summary" role="status">Loading events…</span>${btn('refreshEvents','Refresh')}</div><div class="cards" id="upcoming"></div><hr><h2>Recently opened</h2><div class="cards">${Object.entries(saved()).reverse().filter(([k])=>/^[a-f0-9]{32}$/.test(k)).map(([k,v])=>'<article><h2>'+(localStorage['fav'+k]?'★ ':'')+esc(v)+'</h2><div class="row"><a class="btn" href="?id='+k+'">Open event</a><a class="btn" href="?id='+k+'&tab=Inbox">My tickets</a></div></article>').join('')||'<small>Your recent events and tickets will appear here.</small>'}</div>`;
  const query=$('#searchEvents'),filter=$('#sportFilter');
  let events=[],pending=false;
@@ -199,36 +199,58 @@ function recommend(d){
  $('#choice').innerHTML=`<hr><b>View score ${best.score}/100</b><h2>${label(k)}${n>1?' – '+(+k.split('-')[2]+n):''}</h2><p>${n} together · ${rs(best.p*n)} · Based on tier, angle and row. ${best.score<78?'Possible restricted angle. Check the 3D view.':''}</p><div class="row">${btn('hold','Hold for 5 min',best.seats.join(','),'primary')}${view(k,'Preview seat')}</div>`
 }
 function book(){
- return `<div class="cols"><article><h2>Find adjacent seats</h2>${form('recommend',`<div class="fields">${input('count','People',2,'number','required min=1 max=8')}${input('max','Group budget · ₹',6000,'number','required min=0')}</div>`+select('pref','Prioritize',['View','Front','Value'].map(t=>[t,t]))+check('vip','VIP only')+check('shade','Covered / shaded')+check('family','Family section')+check('food','Near food')+check('access','Step-free demo section')+'<small>Illustrative facility and shade zones. Confirm access with the venue.</small>','Find best seats')}<div id="choice"></div></article><article><h2>Availability</h2><p>Choose a stand to select seats or join the waitlist.</p><div id="availability"></div><div class="row">${view()}</div>${e.waiting?btn('leave','Leave waitlist'):''}</article></div>`
+ return `<div class="cols"><article><h2>Find adjacent seats</h2>${form('recommend',`<div class="fields">${input('count','People',2,'number','required min=1 max=8')}${input('max','Group budget · ₹',6000,'number','required min=0')}</div>`+select('pref','Prioritize',['View','Front','Value'].map(t=>[t,t]))+check('vip','VIP only')+check('shade','Covered / shaded')+check('family','Family section')+check('food','Near food')+check('access','Step-free seating')+'<small>Illustrative facility and shade zones. Confirm access with the venue.</small>','Find best seats')}<div id="choice"></div></article><article><h2>Availability</h2><p>Choose a stand to select seats or join the waitlist.</p><div id="availability"></div><div class="row">${view()}</div>${e.waiting?btn('leave','Leave waitlist'):''}</article></div>`
 }
 function checkout(){
  const h=e.own;if(!h)return note('No active hold');
- const fields=h.seats.map((k,j)=>input('guest','Fictional name · '+label(k)+' · '+rs(h.prices[j]),'Fan '+String.fromCharCode(65+j),'text','required maxlength=30')).join('');
- $('#panel').innerHTML=`<div class="cols"><article><h2>Review tickets · <span id="timer"></span></h2>${form('buy',fields+select('method','Simulated payment',['UPI','Card','Bank','Split'].map(v=>[v,v]))+check('food','Pre-order snack box + ₹150')+check('park','Reserve parking + ₹100')+(e.admin?check('comp','Organizer complimentary pass'):'')+check('verified','Simulate successful ID and 18+ check'+(e.age?' (required)':''))+(e.mailReady?check('mail','Email PDF to my linked Google account'):'')+'<p>No payment details or Aadhaar numbers. Never use a real identity.</p><h2 id="total"></h2>','Confirm demo payment')}${btn('fail','Simulate failed payment')} ${btn('release','Release seats')}</article><article><h2>Delivery</h2><p>Your demo inbox receives a QR pass per seat. Download the PDF for offline access.</p><small>Taxes and booking fees ₹0. Split shows equal shares only. Add-ons attach to the first ticket.</small></article></div>`;
- order=h.order;const f=$('form');f.onchange=()=>{const d=Object.fromEntries(new FormData(f)),total=d.comp?0:h.prices.reduce((s,p)=>s+p,0)+(d.food?150:0)+(d.park?100:0);$('#total').textContent=rs(total)+(d.method==='Split'?' · ₹'+(total/h.seats.length).toFixed(2)+' each':'')};f.onchange();tick()
+ const fields=h.seats.map((k,j)=>input('guest',label(k)+' · '+rs(h.prices[j]),'Guest '+String.fromCharCode(65+j),'text','required maxlength=30')).join('');
+ const extras=check('food','Snack box · ₹150')+check('park','Parking · ₹100');
+ const options=select('method','Payment preference',['UPI','Card','Bank','Split'].map(v=>[v,v==='Split'?'Split estimate':v]))+
+ (e.admin?check('comp','Complimentary reservation'):'')+(e.age?check('verified','I confirm all attendees are 18 or older'):'')+
+ (e.mailReady?check('mail','Email PDF to my linked Google account'):'');
+ $('#panel').innerHTML=`<form class="reservation" data-form="buy">
+ <article><div class="row spread"><h2>Guest details</h2><span id="timer" aria-label="Hold time remaining"></span></div>
+ <p>Use a nickname for each seat. No ID numbers needed.</p>${fields}<hr><h2>Optional extras</h2>${extras}<hr>${options}</article>
+ <article class="summaryCard"><div class="eyebrow">Booking summary</div><h2>${esc(e.title)}</h2>
+ <small>${esc(e.venue)} · ${eventDate(e.date)} · ${e.time} IST</small><hr>
+ <div class="row spread"><span>${h.seats.length} ${h.seats.length===1?'seat':'seats'}</span><b>${rs(h.prices.reduce((s,p)=>s+p,0))}</b></div>
+ <div class="row spread"><span>Extras</span><b id="extras"></b></div>
+ <div class="row spread"><span>Booking fees</span><b>₹0</b></div>
+ <div class="row spread valueLine"><span>Booking value</span><strong id="total"></strong></div>
+ <div class="scopeNotice">No payment will be collected. This reservation is for planning only and does not grant venue entry or services.</div>
+ ${submit('Confirm reservation')}${btn('release','Release seats')}
+ <small>Your tickets include a QR code per seat and a downloadable PDF. Extras are listed on the first ticket.</small></article></form>`;
+ order=h.order;const f=$('[data-form=buy]');f.onchange=()=>{const d=Object.fromEntries(new FormData(f)),extra=(d.food?150:0)+(d.park?100:0),total=d.comp?0:h.prices.reduce((s,p)=>s+p,0)+extra;$('#extras').textContent=rs(extra);$('#total').textContent=rs(total)+(d.method==='Split'?' · ₹'+(total/h.seats.length).toFixed(2)+' each':'')};f.onchange();tick()
 }
+function eventDate(d){return new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
 function inbox(){
  const active=e.mine.filter(t=>!t.cancelled);
- return `<h2>Ticket inbox · ${active.length} active</h2><p>${active.length*10} demo loyalty points · ${e.mailReady?'Email available for linked Google accounts':'Local delivery to this browser · external email off'}</p><div class="cards">`+e.mine.slice().reverse().map(t=>`<article><small>${t.order} / ${t.cancelled?'Refunded':t.entry?'Entered':'Confirmed'}</small><h2>${label(t.seat)}</h2><p>${esc(t.name)} · Gate ${gate(t.i)} · ${rs(t.price)} · ${t.method}<br>${t.extra}</p>${t.cancelled?'':`<div class="row">${btn('qr','Show QR',t.id,'primary')}${btn('pdf','PDF',t.order)}${btn('route','Directions',t.id)}${view(t.seat,'Seat view')}${btn('calendar','Calendar')}${e.mailReady?btn('mail','Email',t.order):''}</div>${!t.entry?`<details><summary>Manage pass</summary>${!e.age?btn('transfer','Create transfer link',t.id):''} ${btn('cancel','Cancel & refund',t.id)}</details>`:''}`}</article>`).join('')+'</div>'+(e.mine.length?'':'<p>Complete a booking to get your first pass.</p>')
+ return `<div class="row spread"><h2>My tickets</h2><b>${active.length} active</b></div><p>${e.mailReady?'Send your PDF to your linked Google account.':'Download your PDF to keep a copy on this device.'}</p><div class="cards">`+e.mine.slice().reverse().map(t=>`<article class="ticketCard">
+ <div class="row spread"><small>ORDER ${esc(t.order.toUpperCase())}</small><span class="passState ${t.cancelled?'voided':''}">${t.cancelled?'Cancelled':t.entry?'Checked in':'Reserved'}</span></div>
+ <h2>${esc(t.name)}</h2><small>${esc(e.title)} · ${eventDate(e.date)}</small>
+ <div class="stub">${[['Stand',t.no],['Row',t.r+1],['Seat',t.c+1],['Gate',gate(t.i)]].map(([name,value])=>`<div><small>${name}</small><strong>${value}</strong></div>`).join('')}</div>
+ <div class="row spread"><span>${t.extra==='Admission'?'Seat reservation':esc(t.extra)}</span><b>${rs(t.price)}</b></div>
+ ${t.cancelled?'':`<div class="row">${btn('qr','Show QR',t.id,'primary')}${btn('pdf','PDF',t.order)}${btn('route','Directions',t.id)}${view(t.seat,'Seat view')}${btn('calendar','Calendar')}${e.mailReady?btn('mail','Email',t.order):''}</div><small>No charge · Not valid for venue entry</small>${!t.entry?`<details><summary>Manage ticket</summary>${!e.age?btn('transfer','Transfer ticket',t.id):''} ${btn('cancel','Cancel reservation',t.id)}</details>`:''}`}</article>`).join('')+'</div>'+(e.mine.length?'':'<article><h2>No tickets yet</h2><p>Your reservations will appear here.</p>'+btn('tab','Find seats','Book','primary')+'</article>')
 }
+
 function stats(){
  const a=e.records.filter(t=>!t.cancelled),sum=x=>x.reduce((s,t)=>s+t.price,0),cap=6080-e.blocked.length,total=sum(a);
- const metrics=[['Net demo sales',rs(total)],['Tickets sold',a.length],['Checked in',a.filter(t=>t.entry).length],['Occupancy',(100*a.length/Math.max(1,cap)).toFixed(2)+'%'],['Available',(cap-a.length-e.held.length).toLocaleString('en-IN')],['Held',e.held.length],['VIP',a.filter(t=>t.i>=40).length],['Refunds',rs(sum(e.records.filter(t=>t.cancelled)))]];
+ const metrics=[['Booking value',rs(total)],['Seats reserved',a.length],['Checked in',a.filter(t=>t.entry).length],['Occupancy',(100*a.length/Math.max(1,cap)).toFixed(2)+'%'],['Available',(cap-a.length-e.held.length).toLocaleString('en-IN')],['Held',e.held.length],['VIP',a.filter(t=>t.i>=40).length],['Cancelled value',rs(sum(e.records.filter(t=>t.cancelled)))]];
  return `<div class="metrics">${metrics.map(([k,v])=>`<article><small>${k}</small><strong>${v}</strong></article>`).join('')}</div>
  <div class="cols reportPair">
- <article><h2>Sales by tier</h2><small>${cap.toLocaleString('en-IN')} seats · ${e.queue} waiting · ${e.records.length-a.length} cancelled</small>
- ${['Lower','Upper','VIP'].map((k,i)=>{const seats=a.filter(t=>Math.floor(t.i/20)===i),v=sum(seats);return `<div class="tierRow"><span>${k}</span><small>${seats.length} sold</small><b>${rs(v)}</b></div><div class="track"><div class="bar" style="width:${100*v/Math.max(1,total)}%;background:${['#69edc1','#88bffe','#ffcc6a'][i]}"></div></div>`}).join('')}
+ <article><h2>Value by tier</h2><small>${cap.toLocaleString('en-IN')} seats · ${e.queue} waiting · ${e.records.length-a.length} cancelled</small>
+ ${['Lower','Upper','VIP'].map((k,i)=>{const seats=a.filter(t=>Math.floor(t.i/20)===i),v=sum(seats);return `<div class="tierRow"><span>${k}</span><small>${seats.length} reserved</small><b>${rs(v)}</b></div><div class="track"><div class="bar" style="width:${100*v/Math.max(1,total)}%;background:${['#69edc1','#88bffe','#ffcc6a'][i]}"></div></div>`}).join('')}
  <div class="periods">${[1,7,30].map(n=>`<div><small>${n===1?'Last 24 hours':'Last '+n+' days'}</small><b>${rs(sum(a.filter(t=>e.now-t.at<n*86400000)))}</b></div>`).join('')}</div></article>
  <article><h2>Gate activity</h2><table><thead><tr><th>Gate</th><th>Checked in</th><th>Last minute</th></tr></thead><tbody>${[1,2,3,4].map(g=>{const arrivals=a.filter(t=>gate(t.i)===g&&t.entry);return `<tr><td><span>0${g}</span></td><td>${arrivals.length}</td><td>${arrivals.filter(t=>t.entry>e.now-60000).length}</td></tr>`}).join('')}</tbody></table>
  <div class="reportActions">${btn('csv','Export CSV')} ${btn('print','Print / PDF')}</div></article></div>
  <article><div class="registerTitle"><h2>Attendee register</h2><small>${e.records.length} ${e.records.length===1?'record':'records'}</small></div>
- ${e.records.slice().reverse().map(t=>`<div class="guestLine"><div><strong>${esc(t.name)}</strong><small>${esc(t.order)} · ${t.verified?'Simulated ID check':'No ID check'}</small></div><div>${label(t.seat)}<small>${rs(t.price)}</small></div><span class="passState ${t.cancelled?'voided':''}">${t.cancelled?'Refunded':t.entry?'Entered':'Confirmed'}</span><div>${!t.entry&&!t.cancelled?btn('cancel','Refund',t.id):''}</div></div>`).join('')||`<div class="emptyRegister"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM15 5v4m0 2v2m0 2v4"/></svg><div><b>No bookings yet</b><small>Names, seats and check-in status will appear here after the first booking.</small></div></div>`}</article>
+ ${e.records.slice().reverse().map(t=>`<div class="guestLine"><div><strong>${esc(t.name)}</strong><small>${esc(t.order)} · ${t.verified?'Age declared':'No declaration'}</small></div><div>${label(t.seat)}<small>${rs(t.price)}</small></div><span class="passState ${t.cancelled?'voided':''}">${t.cancelled?'Cancelled':t.entry?'Entered':'Confirmed'}</span><div>${!t.entry&&!t.cancelled?btn('cancel','Cancel',t.id):''}</div></div>`).join('')||`<div class="emptyRegister"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM15 5v4m0 2v2m0 2v4"/></svg><div><b>No bookings yet</b><small>Names, seats and check-in status will appear here after the first booking.</small></div></div>`}</article>
  <article><h2>Activity log</h2>${e.log.map(l=>`<div class="logLine"><small>${new Date(l.at).toLocaleTimeString()}</small>${esc(l.msg)}</div>`).join('')||'<small>No recent activity.</small>'}</article>`
 }
 
 function settings(){return `<div class="cols"><article><h2>Event controls</h2><div class="row"><b>${e.published?'Public listing':'Unlisted'}</b>${btn('publish',e.published?'Unlist event':'Publish to homepage')}</div><small>Unlisting keeps direct links working. Past events are hidden automatically.</small><hr>${form('edit',details(e)+input('notice','Public announcement',e.notice,'text','maxlength=120'),'Update event')}<small>Only announcements can change during active reservations.</small><hr>${btn('gateKey','Revoke gate link')} ${btn('delete','Delete event')}</article><article><h2>Price editor</h2>${form('price',stand()+input('row','Row · 0 for entire stand',0,'number','required min=0 max=10')+input('price','Price in ₹',1500,'number','required min=0 max=100000'),'Apply price')}<small>Existing holds retain the original price.</small><hr><h2>Block or reopen</h2>${form('block',stand()+`<div class="fields">${input('row','Row',1,'number')}${input('seat','Seat',1,'number')}</div>`,'Toggle availability')}${e.blocked.map(label).join(', ')}</article></div>`}
 function scanner(){
- return `<article class="scanBox"><h2>Gate scanner</h2><p>Select the gate. Scanning a valid ticket checks the guest in immediately.</p>
+ return `<article class="scanBox"><h2>Ticket scanner</h2><p>Select the gate. Scanning a valid ticket checks the guest in immediately.</p>
  ${select('gate','Current gate',[1,2,3,4].map(g=>[g,'Gate '+g]))}
  <div class="row">${btn('camera','Use camera','','primary')}${btn('image','Scan QR image')}<input type="file" hidden accept="image/png,image/jpeg,image/webp" id="qrFile"></div>
  <div id="result" aria-live="polite"></div><video hidden playsinline muted></video><hr>
@@ -319,7 +341,7 @@ function render(){
  stop();
  const tabs=studio?['Dashboard','Manage','Sheets','Gate','Book','Inbox']:gateMode?['Gate']:['Book','Inbox'];
  if(!tabs.includes(tab)&&(tab!=='Checkout'||!e.own||gateMode))tab=tabs[0];
- $('#stage').innerHTML=`<small>${gateMode?'GATE STAFF':e.admin?'ORGANIZER':'FAN'} / DEMO EVENT</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${esc(e.category)} · ${e.date} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Share event')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
+ $('#stage').innerHTML=`<small>${gateMode?'GATE OPERATIONS':e.admin?'EVENT MANAGEMENT':'SEATSPHERE'} / ${esc(e.category)}</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${eventDate(e.date)} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Share event')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
  $('nav').innerHTML=tabs.map(k=>btn('tab',tr(k),k,k===tab?'active':'')).join('');
  if(tab==='Checkout'&&e.own)checkout();else $('#panel').innerHTML=({Book:book,Inbox:inbox,Dashboard:()=>'<div id="stats"></div>',Sheets:sheets,Gate:scanner,Manage:settings}[tab]||book)();
  live()
@@ -343,7 +365,7 @@ async function hold(seats,fromMap=false){
 async function mail(order){await api('mail',{order});note('Email accepted by provider')}
 async function action(a,v){
  if(a==='reloadOrders')return websiteOrders();
- if(a==='cancelOrder'&&confirm('Cancel the entire simulated booking and release its seats?'))return websiteOrders(v);
+ if(a==='cancelOrder'&&confirm('Cancel the entire booking and release its seats?'))return websiteOrders(v);
  if(a==='publish'){await change('publish',{visible:!e.published});note(e.published?'Published':'Removed from homepage')}
  if(a==='refreshSheet'){await sync();render()}
  if(a==='copyScript')await copyScript();
@@ -358,21 +380,21 @@ async function action(a,v){
  if(a==='copy'){await navigator.clipboard.writeText(v);$('dialog').close();note('Copied')}
  if(a==='fav'){const k='fav'+id;if(localStorage[k])localStorage.removeItem(k);else localStorage[k]=1;remember();render()}
  if(a==='release')await change(a,{order},'Book');
- if(a==='fail')note('Payment failed. Hold kept until expiry. Retry now.');
+ 
  if(a==='wait'||a==='leave'){await change('wait',{i:+v,leave:a==='leave'});note(a==='wait'?'Watching for released seats':'Left waitlist')}
  if(a==='transfer'){const r=await api(a,{ticket:v});share('One-time transfer',base+'#invite='+r.invite)}
- if(a==='cancel'&&confirm('Cancel pass and refund demo payment?'))await change(a,{ticket:v});
+ if(a==='cancel'&&confirm('Cancel this reservation and release the seat?'))await change(a,{ticket:v});
  if(a==='gateKey'&&confirm('Revoke all gate staff links?'))await change(a);
- if(a==='delete'&&confirm('Delete this practice event and all its demo passes?')){await api(a);const x=saved();delete x[id];localStorage.rooms=JSON.stringify(x);location.href='/admin'}
+ if(a==='delete'&&confirm('Delete this event and all associated tickets?')){await api(a);const x=saved();delete x[id];localStorage.rooms=JSON.stringify(x);location.href='/admin'}
  const t=e.mine.find(x=>x.id===v);
  if(a==='route')route(t);
- if(a==='qr'){const r=await api('qr',{order:t.order,ticket:v});pop(`<h2>Gate ${gate(t.i)}</h2><p>${label(t.seat)}</p><img alt="Pass QR" src="${r.image}"><small>${t.code}</small>${btn('copy','Copy code',t.code)}`)}
+ if(a==='qr'){const r=await api('qr',{order:t.order,ticket:v});pop(`<h2>Gate ${gate(t.i)}</h2><p>${label(t.seat)}</p><img alt="Pass QR" src="${r.image}"><p class="scopeNotice">SeatSphere check-in only. Not valid for venue entry.</p><small>${t.code}</small>${btn('copy','Copy code',t.code)}`)}
  if(a==='pdf')download(await api('pdf',{order:v}),'SeatSphere-'+v+'.pdf');
  if(a==='mail')await mail(v);
- if(a==='calendar')download(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SeatSphere//Demo//EN\r\nBEGIN:VEVENT\r\nUID:'+id+'@seatsphere\r\nDTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z\r\nDTSTART;TZID=Asia/Kolkata:'+e.date.replaceAll('-','')+'T'+e.time.replace(':','')+'00\r\nSUMMARY:'+e.title.replace(/[\\,;]/g,'\\$&')+'\r\nBEGIN:VALARM\r\nTRIGGER:-PT1H\r\nACTION:DISPLAY\r\nDESCRIPTION:SeatSphere\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'],{type:'text/calendar'}),'match.ics');
+ if(a==='calendar')download(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SeatSphere//Events//EN\r\nBEGIN:VEVENT\r\nUID:'+id+'@seatsphere\r\nDTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z\r\nDTSTART;TZID=Asia/Kolkata:'+e.date.replaceAll('-','')+'T'+e.time.replace(':','')+'00\r\nSUMMARY:'+e.title.replace(/[\\,;]/g,'\\$&')+'\r\nBEGIN:VALARM\r\nTRIGGER:-PT1H\r\nACTION:DISPLAY\r\nDESCRIPTION:SeatSphere\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'],{type:'text/calendar'}),'match.ics');
  if(a==='image')imageScan();if(a==='camera')await camera();
  if(a==='print')print();
- if(a==='csv')download(new Blob(['Order,Name,Stand,Row,Seat,INR,Status\r\n'+e.records.map(t=>[t.order,'"'+t.name.replace(/^\s*[=+\-@]/,"'").replaceAll('"','""')+'"',t.no,t.r+1,t.c+1,t.price,t.entry?'Entered':t.cancelled?'Refunded':'Active'].join(',')).join('\r\n')]),'sales.csv')
+ if(a==='csv')download(new Blob(['Order,Name,Stand,Row,Seat,INR,Status\r\n'+e.records.map(t=>[t.order,'"'+t.name.replace(/^\s*[=+\-@]/,"'").replaceAll('"','""')+'"',t.no,t.r+1,t.c+1,t.price,t.entry?'Entered':t.cancelled?'Cancelled':'Active'].join(',')).join('\r\n')]),'reservations.csv')
 }
 async function send(f){
  const data=new FormData(f),d=Object.fromEntries(data),a=f.dataset.form;
@@ -380,7 +402,7 @@ async function send(f){
  if(a==='create'){d.time=d.time.slice(0,5);const r=await api(a,d);location.href='?id='+r.id+'&tab=Dashboard';return}
  if(a==='recommend'){recommend(d);if($('#choice')?.children.length)$('#choice').scrollIntoView({block:'nearest'});return}
  if(a==='manual')return hold(data.getAll('seat'));
- if(a==='buy'){const r=await change(a,{...d,names:data.getAll('guest'),order},'Inbox');$('#panel').scrollIntoView({block:'start'});if(d.mail)await mail(r.order);else note('Confirmed · PDF ready in your ticket inbox');return}
+ if(a==='buy'){const r=await change(a,{...d,names:data.getAll('guest'),order},'Inbox');$('#panel').scrollIntoView({block:'start'});if(d.mail)await mail(r.order);else note('Reservation saved · Your PDF is ready');return}
  if(a==='scan')return scan(d.code);
  if(a==='price')await change(a,{i:+d.i,r:d.row-1,price:+d.price});
  if(a==='block')await change(a,{seat:[d.i,d.row-1,d.seat-1].join('-')});
@@ -399,7 +421,7 @@ document.onsubmit=x=>{x.preventDefault();run(x.submitter||x.target,()=>send(x.ta
  const seats=!studio&&!gateMode&&params.get('seats');
  if(seats){history.replaceState(null,'',base);try{await hold(seats.split(','),true)}catch(x){note(x.message)}}
  render();
- if(frag.has('invite'))pop('<h2>Claim transfer</h2>'+form('claim',input('name','Fictional name'),'Accept pass'));
+ if(frag.has('invite'))pop('<h2>Claim transfer</h2>'+form('claim',input('name','Guest nickname'),'Accept pass'));
  setInterval(tick,1000);
  setInterval(async()=>{if(document.hidden||refreshing||$('dialog').open||!['Book','Dashboard','Inbox'].includes(tab))return;refreshing=true;try{const before=JSON.stringify(e.mine);if(await sync()){if(tab==='Inbox'&&before!==JSON.stringify(e.mine))render();else live()}}catch(err){note(err.message)}finally{refreshing=false}},4500)
 })().catch(x=>$('#stage').textContent=x.message)
@@ -407,7 +429,7 @@ document.onsubmit=x=>{x.preventDefault();run(x.submitter||x.target,()=>send(x.ta
 // Translate static interface labels only. Preserve names, prices and event data.
 if(hi){
  document.documentElement.lang='hi';
- const words={'Create event':'कार्यक्रम बनाएँ','Venue':'स्टेडियम','Date':'तारीख','Time · IST':'समय · IST','Match or concert':'मैच या कार्यक्रम','Create & open dashboard':'बनाएँ और डैशबोर्ड खोलें','On this device':'इस डिवाइस पर','Find adjacent seats':'साथ में सीटें खोजें','People':'लोग','Group budget · ₹':'कुल बजट · ₹','Prioritize':'प्राथमिकता','VIP only':'केवल VIP','Covered / shaded':'छत या छाया','Family section':'परिवार क्षेत्र','Near food':'भोजन के पास','Step-free demo section':'बिना सीढ़ी का क्षेत्र','Find best seats':'सीटें खोजें','Availability':'उपलब्धता','Hold for 5 min':'5 मिनट के लिए रोकें','Explore in 3D ↗':'3D में देखें ↗','Preview seat ↗':'सीट से देखें ↗','Confirm demo payment':'डेमो भुगतान की पुष्टि करें','Simulated payment':'डेमो भुगतान','Release seats':'सीटें छोड़ें','Delivery':'डिलीवरी','Show QR':'QR दिखाएँ','Calendar':'कैलेंडर','Directions':'रास्ता','Check in':'प्रवेश जाँचें','Current gate':'प्रवेश द्वार','Use camera':'कैमरा खोलें','Tickets sold':'बिके टिकट','Checked in':'प्रवेश हो चुका','Held':'आरक्षित','Available':'उपलब्ध','Occupancy':'भरी सीटें','Refunds':'वापसी','Sales by tier':'श्रेणी के अनुसार बिक्री','Gate activity':'प्रवेश गतिविधि','Attendee register':'दर्शकों की सूची','Activity log':'गतिविधियाँ','Event controls':'कार्यक्रम प्रबंधन','Price editor':'मूल्य बदलें','Apply price':'मूल्य लागू करें','Update event':'अपडेट करें','Gate scanner':'गेट स्कैनर','Resume checkout':'भुगतान जारी रखें','Events':'कार्यक्रम'};
+ const words={'Create event':'कार्यक्रम बनाएँ','Venue':'स्टेडियम','Date':'तारीख','Time · IST':'समय · IST','Match or concert':'मैच या कार्यक्रम','Create & open dashboard':'बनाएँ और डैशबोर्ड खोलें','On this device':'इस डिवाइस पर','Find adjacent seats':'साथ में सीटें खोजें','People':'लोग','Group budget · ₹':'कुल बजट · ₹','Prioritize':'प्राथमिकता','VIP only':'केवल VIP','Covered / shaded':'छत या छाया','Family section':'परिवार क्षेत्र','Near food':'भोजन के पास','Step-free seating':'बिना सीढ़ी का क्षेत्र','Find best seats':'सीटें खोजें','Availability':'उपलब्धता','Hold for 5 min':'5 मिनट के लिए रोकें','Explore in 3D ↗':'3D में देखें ↗','Preview seat ↗':'सीट से देखें ↗','Confirm reservation':'आरक्षण की पुष्टि करें','Simulated payment':'आरक्षण की पुष्टि करें','Release seats':'सीटें छोड़ें','Delivery':'डिलीवरी','Show QR':'QR दिखाएँ','Calendar':'कैलेंडर','Directions':'रास्ता','Check in':'प्रवेश जाँचें','Current gate':'प्रवेश द्वार','Use camera':'कैमरा खोलें','Seats reserved':'बिके टिकट','Checked in':'प्रवेश हो चुका','Held':'आरक्षित','Available':'उपलब्ध','Occupancy':'भरी सीटें','Cancelled value':'वापसी','Value by tier':'श्रेणी के अनुसार बिक्री','Gate activity':'प्रवेश गतिविधि','Attendee register':'दर्शकों की सूची','Activity log':'गतिविधियाँ','Event controls':'कार्यक्रम प्रबंधन','Price editor':'मूल्य बदलें','Apply price':'मूल्य लागू करें','Update event':'अपडेट करें','Gate scanner':'गेट स्कैनर','Resume checkout':'भुगतान जारी रखें','Events':'कार्यक्रम'};
  const translate=node=>{if(node.nodeType===3){const x=node.data.trim();if(Object.hasOwn(words,x))node.data=node.data.replace(x,words[x])}else if(node.nodeType===1&&!node.matches('script,option,h1'))for(const child of node.childNodes)translate(child)};
  translate(document.body);new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(translate))).observe(document.body,{childList:true,subtree:true})
 }

@@ -11,7 +11,7 @@
   title.textContent=e.title;title.title=e.title+' · '+e.venue;
   when.textContent=new Date(e.date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
   info.textContent=e.city+' · '+e.time+' IST · '+(e.available?'From ₹'+e.price.toLocaleString('en-IN'):'Sold out');
-  book.href='/demo.html?id='+e.id;
+  book.href='/events?id='+e.id;
   root.querySelector('b').textContent=e.available?'Book →':'View →';
   prev.hidden=next.hidden=list.length<2;
   for(const b of [prev,next])b.title=(index+1)+' of '+list.length;

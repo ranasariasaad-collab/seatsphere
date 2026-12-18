@@ -1,6 +1,6 @@
 // SeatSphere. Use a private standalone project at script.google.com.
 // Only the organizer should have access to this script.
-const config={event:'EVENT_PLACEHOLDER',token:'TOKEN_PLACEHOLDER',spreadsheet:'SHEET_PLACEHOLDER',endpoint:'ORIGIN_PLACEHOLDER/api/demo'};
+const config={event:'EVENT_PLACEHOLDER',token:'TOKEN_PLACEHOLDER',spreadsheet:'SHEET_PLACEHOLDER',endpoint:'ORIGIN_PLACEHOLDER/api/reservations'};
 
 function connectSeatSphere(){
  const file=SpreadsheetApp.openById(config.spreadsheet);
@@ -21,7 +21,7 @@ function stopSeatSphere(){
  ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='syncSeatSphere').forEach(t=>ScriptApp.deleteTrigger(t));
 }
 function requestSeatSphere(action,extra){
- const r=UrlFetchApp.fetch(config.endpoint,{method:'post',contentType:'application/json',headers:{'x-demo-key':config.token},payload:JSON.stringify(Object.assign({action:action,id:config.event},extra)),muteHttpExceptions:true,followRedirects:false});
+ const r=UrlFetchApp.fetch(config.endpoint,{method:'post',contentType:'application/json',headers:{'x-event-key':config.token},payload:JSON.stringify(Object.assign({action:action,id:config.event},extra)),muteHttpExceptions:true,followRedirects:false});
  if(r.getResponseCode()!==200){
    if([400,403,404].includes(r.getResponseCode()))stopSeatSphere();
    throw Error('SeatSphere response '+r.getResponseCode()+'. Check event access and expiry.');
