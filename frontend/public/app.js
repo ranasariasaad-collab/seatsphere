@@ -64,7 +64,66 @@ async function pickStadium(st,date=S.date){
  }catch(e){if(id===venueSeq){$('#dt').value=S.date;toast(e.message);console.error(e)}}
  finally{if(id===venueSeq)$('#loading').hidden=true}
 }
-$('#dt').addEventListener('click',e=>{try{e.currentTarget.showPicker?.()}catch{}});
+function setupMatchCalendar(){
+ const trigger=$('#matchDate'),field=$('#dt'),panel=document.createElement('dialog');
+ panel.id='matchCalendar';
+ panel.setAttribute('aria-label','Choose match date');
+ panel.innerHTML=`<div class="monthBar"><strong aria-live="polite"></strong><button aria-label="Previous month">${icon('left')}</button><button aria-label="Next month">${icon('right')}</button></div>
+ <div class="weekdays"></div><div class="monthDays"></div>
+ <div class="quickDates"><button>Today</button><button>Tomorrow</button><button>Cancel</button></div>`;
+ document.body.append(panel);
+ panel.querySelector('.weekdays').innerHTML=['Mo','Tu','We','Th','Fr','Sa','Su'].map(d=>'<span>'+d+'</span>').join('');
+ const grid=panel.querySelector('.monthDays'),[prev,next,today,tomorrow,cancel]=panel.querySelectorAll('button');
+ let month;
+ function choose(value){
+  field.min=iso(new Date());
+  if(value<field.min)return;
+  panel.close();
+  if(value!==S.date){field.value=value;field.dispatchEvent(new Event('change'))}
+ }
+ function place(){
+  const r=trigger.getBoundingClientRect();
+  panel.style.left=Math.max(10,Math.min(innerWidth-panel.offsetWidth-10,r.right-panel.offsetWidth))+'px';
+  panel.style.top=Math.max(10,Math.min(innerHeight-panel.offsetHeight-10,r.bottom+10))+'px';
+ }
+ function draw(){
+  const y=month.getFullYear(),m=month.getMonth(),min=iso(new Date());
+  panel.querySelector('strong').textContent=month.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  prev.disabled=iso(month).slice(0,7)<=min.slice(0,7);
+  grid.replaceChildren();
+  for(let i=1;i<=new Date(y,m+1,0).getDate();i++){
+   const date=new Date(y,m,i),value=iso(date),button=document.createElement('button');
+   if(i===1)button.style.gridColumnStart=(date.getDay()+6)%7+1;
+   button.textContent=i;
+   button.disabled=value<min;
+   button.setAttribute('aria-label',shortDate(value));
+   button.setAttribute('aria-pressed',String(value===S.date));
+   if(value===min)button.setAttribute('aria-current','date');
+   button.onclick=()=>choose(value);
+   grid.append(button);
+  }
+  if(panel.open)place();
+ }
+ trigger.onclick=()=>{
+  if(!S.st||field.disabled)return;
+  month=new Date((S.date||iso(new Date())).slice(0,7)+'-01T12:00');
+  draw();panel.showModal();place();
+  (grid.querySelector('[aria-pressed=true]:enabled')||grid.querySelector(':enabled')||next).focus({preventScroll:true});
+ };
+ prev.onclick=()=>{month.setMonth(month.getMonth()-1);draw()};
+ next.onclick=()=>{month.setMonth(month.getMonth()+1);draw()};
+ today.onclick=()=>choose(iso(new Date()));
+ tomorrow.onclick=()=>{const d=new Date();d.setDate(d.getDate()+1);choose(iso(d))};
+ cancel.onclick=()=>panel.close();
+ panel.onclick=e=>{
+  if(e.target!==panel)return;
+  const r=panel.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close();
+ };
+ panel.onkeydown=e=>e.stopPropagation();
+ window.addEventListener('resize',()=>{if(panel.open)place()});
+}
+setupMatchCalendar();
 $('#dt').min=iso(new Date());$('#dt').onchange=e=>{if(e.target.value&&e.target.validity.valid&&S.st)pickStadium(S.st,e.target.value);else e.target.value=S.date};
 $('#pick').onclick=()=>{
  mod('Choose a stadium','<input id="q" placeholder="Search stadium, city or country" aria-label="Search"><div class="two"><select id="sp" aria-label="Sport"><option value="">All sports</option><option value="cricket">Cricket</option><option value="football">Football</option></select><select id="rg" aria-label="Region"><option value="">Worldwide</option><option value="in">India</option><option value="w">Outside India</option></select></div><select id="venueCategory" aria-label="Category"><option value="">All categories</option></select><div id="ls"></div>','stadiums');

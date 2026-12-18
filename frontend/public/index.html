@@ -16,7 +16,7 @@
 <div id="shade"></div>
 <header class="top">
  <a class="brand" href="/events" aria-label="Seatzo · Browse events" title="Browse events"><img class="szBrand" src="/seatzo.svg" alt="Seatzo" width="150" height="30"></a>
- <div class="chooser"><button id="pick"><i data-icon="search"></i><span>Change stadium</span><i data-icon="down"></i></button><label class="date"><i data-icon="calendar"></i><span id="day">Match date</span><input id="dt" type="date" aria-label="Match date"></label></div>
+ <div class="chooser"><button id="pick"><i data-icon="search"></i><span>Change stadium</span><i data-icon="down"></i></button><button class="date" id="matchDate" aria-haspopup="dialog"><i data-icon="calendar"></i><span id="day">Match date</span></button><input hidden id="dt" type="date" aria-label="Match date"></div>
  <div id="acct"></div>
 </header>
 <style>.inside #eventLayers{display:none}#eventLayers{position:absolute;top:calc(48% + 40px);left:10px;z-index:6;display:grid;gap:5px}#eventLayers button{font:bold 11px Arial;background:#0a1c2f;color:white;border:1px solid #486076;border-radius:15px;min-height:33px}@media(max-height:610px){#eventLayers{display:flex;top:65%}}</style><div id="lightMode" aria-label="Lighting"><button id="dayMode" aria-label="Day"><i data-icon="sun"></i><span>Day</span></button><button id="nightMode" aria-label="Night"><i data-icon="moon"></i><span>Night</span></button></div><main class="orbit">
@@ -51,5 +51,5 @@
 <script defer src="/konva.min.js"></script>
 
 <script src="/graphics.js"></script>
-<script src="/ticket-delivery.js"></script><script src="/app.js?v=seatzo2"></script>
+<script src="/ticket-delivery.js"></script><script src="/app.js?v=seatzo3"></script>
 </body></html>
