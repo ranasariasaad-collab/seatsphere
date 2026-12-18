@@ -99,7 +99,11 @@ app.post('/api/google',A(async(q,s)=>{
  s.json(sess(account))
 }));
 
-app.get('/healthz',(q,s)=>s.send('ok'));
+app.get('/healthz',(q,s)=>{
+  const revision=process.env.RENDER_GIT_COMMIT;
+  if(revision && /^[0-9a-f]{40}$/i.test(revision))s.set('X-SeatSphere-Revision',revision.slice(0,12));
+  s.set('Cache-Control','no-store').send('ok');
+});
 app.get('/api/stadiums',(q,s)=>s.json(stadiums));
 app.get('/api/event/:id/:date',(q,s)=>{const st=find(q.params.id);if(!st||!okDate(q.params.date))return s.status(400).json({error:'Invalid stadium or date'});s.json({stadium:st,sections:sections(st)})});
 app.get('/api/event/:id/:date/:sec',A(async(q,s)=>{const st=find(q.params.id),i=+q.params.sec;if(!st||!okDate(q.params.date)||!Number.isInteger(i)||i<0||i>=TOT)return s.status(400).json({error:'Invalid request'});const[rows,cols]=dims(i);s.json({rows,cols,taken:[...await taken(st.id,q.params.date,i)]})}));
