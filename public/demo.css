@@ -32,3 +32,33 @@ dialog:has(#arenaQuery){width:min(580px,96vw);padding:clamp(14px,3vw,24px);backg
 #arenaCount{margin:12px 0}.listing{background:linear-gradient(140deg,#142f3b,#0b1a2b);border-top:3px solid var(--mint)}.listing .row:last-child{margin:20px 0 0}.listing h2{margin-top:15px}
 @media(max-width:440px){.arenaIcon{width:38px}#arenaList button,#venueButton{padding:10px;gap:10px}.arenaText strong{font-size:14px}}
 
+
+#stats{--space:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space);font-variant-numeric:tabular-nums}
+#stats article,#stats .metrics{margin:0}
+#stats .metrics,#stats .cols{gap:var(--space)}
+#stats .metrics article:first-child{background:linear-gradient(120deg,#12383b,#102934);border-color:#286657}
+#stats .metrics strong{display:block;margin-top:5px}
+#stats .reportPair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.reportPair article{display:flex;flex-direction:column}
+.tierRow,.registerTitle,.reportActions,.emptyRegister,.logLine{display:flex;align-items:center;gap:12px}
+.tierRow{margin:14px 0 6px}.tierRow b,.registerTitle small{margin-left:auto}
+.track{background:#233a49;border-radius:8px;overflow:hidden}
+.periods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:auto;padding-top:19px}
+.periods div{border-top:1px solid var(--line);padding:14px 2px 0}
+.periods small{margin-bottom:3px}.periods b{color:#f6fafd}
+.reportPair table{border-collapse:collapse;width:100%;text-align:right}
+.reportPair th,.reportPair td{padding:9px 2px;border-bottom:1px solid var(--line)}
+.reportPair th{font-size:13px;color:var(--dim);font-weight:600;padding-top:0}
+.reportPair :is(th,td):first-child{text-align:left}
+.reportPair td span,.passState,.registerTitle small{background:#203848;border-radius:7px;display:inline-block;padding:3px 10px;font-size:13px;font-weight:700}
+.reportActions{margin-top:auto;padding-top:16px;flex-wrap:wrap}
+.registerTitle{margin-bottom:16px}.registerTitle h2{margin:0}
+.emptyRegister{border:1px dashed #355168;border-radius:12px;padding:18px;background:#0c1a27}
+.emptyRegister svg{width:35px;border-radius:0;color:#72dbc4;flex:none}
+.emptyRegister b{color:white}.emptyRegister small{margin-top:4px}
+.guestLine{display:grid;grid-template-columns:1.2fr 1fr .5fr .45fr;gap:12px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+.guestLine strong{font:700 16px M,Arial}.guestLine>div:last-child{text-align:right}.passState{color:var(--mint);background:#143939;text-align:center;justify-self:start}.voided{color:#ffbc99;background:#422d26}
+.logLine{padding:8px 0;border-top:1px solid var(--line);font-size:14px}.logLine small{min-width:92px}
+@media(max-width:740px){#stats{--space:12px}#stats .reportPair{grid-template-columns:1fr}#stats .metrics{gap:8px}.guestLine{grid-template-columns:1fr 1fr;font-size:13px}.registerTitle h2{font-size:24px}.periods small,.registerTitle small{font-size:11px}.emptyRegister{padding:14px}.reportActions button{flex:1;padding-inline:8px}}
+@media print{#stats article{break-inside:avoid}.reportActions{display:none}}
+
