@@ -146,7 +146,8 @@ if(a==='linkQR'){
  if(a==='price'){check(admin&&integer(b.price,0,100000)&&integer(b.i,0,59)&&integer(b.r,-1,dims(b.i)[0]-1));for(let r=0;r<dims(b.i)[0];r++)if(b.r===-1||b.r===r)e.prices[b.i+'-'+r]=b.price;audit('Stand '+stands[b.i].no+' price INR '+b.price)}
  if(a==='wait'){check(integer(b.i,0,59));e.wait=e.wait.filter(w=>w.owner!==actor);e.alerts=e.alerts.filter(x=>x!==actor);if(!b.leave)e.wait.push({owner:actor,i:b.i})}
  if(a==='hold')check(start(e)>now,'Booking has closed for this event.');
- if(a==='hold')check(!e.holds.some(h=>h.owner===actor&&h.order===b.order),'Existing hold');
+ if(a==='hold'&&own)check(b.replace===own.order,'A hold is already active. Resume it first.');
+ if(a==='release'&&own)check(b.order===own.order,'Hold changed. Refresh before releasing.');
  if(a==='release'||a==='hold')e.holds=e.holds.filter(h=>h.owner!==actor);
  if(a==='hold'){
  const seats=b.seats;
@@ -154,6 +155,7 @@ if(a==='linkQR'){
  check(mine.filter(t=>!t.cancelled).length+seats.length<=8,'Eight active tickets per browser per event');
  check(e.holds.length<100,'Demo limit reached');
  const prices=seats.map(k=>{const {i,r}=validSeat(k);check(!busy.includes(k)||own?.seats.includes(k),'Seat just reserved. Choose another.');return stands[i].rowPrices[r]});
+ if(b.quote!==undefined)check(Array.isArray(b.quote)&&prices.length===b.quote.length&&prices.every((p,j)=>p===b.quote[j]),'Ticket prices changed. Review your seats again.');
  out={seats,prices,owner:actor,until:now+300000,order:id().slice(0,12)};e.holds.push(out)
  }
  if(a==='buy'){

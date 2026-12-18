@@ -145,12 +145,40 @@ async function home(){
 }
 const busy=()=>new Set([...e.held,...e.blocked,...e.sold]);
 function map(){
- const all=[...busy()];return '<div class="map">'+e.stands.map(s=>{const n=all.filter(k=>k.startsWith(s.i+'-')).length;return btn('stand',s.no,s.i).replace('class=',`style="background:hsl(${165-155*n/cnt(s.i)} 52% 24%)" class=`)}).join('')+'</div><small>Lower 101–120 · Upper 201–220 · VIP 301–320. Green indicates availability, red indicates full.</small>'
+ const used=busy();
+ return ['Lower','Upper','VIP suites'].map((tier,i)=>{
+  const stands=e.stands.slice(i*20,i*20+20);
+  let low=Infinity;
+  const buttons=stands.map(s=>{
+   const cols=s.t===2?8:14;
+   let free=0;
+   for(let r=0;r<s.rowPrices.length;r++)for(let c=0;c<cols;c++)if(!used.has([s.i,r,c].join('-'))){free++;low=Math.min(low,s.rowPrices[r])}
+   const text=free?free+' left':'Full';
+   return `<button type="button" data-a="stand" data-v="${s.i}" class="${free?'':'fullStand'}" title="${tier} ${s.no} · ${text}" aria-label="${tier} ${s.no}, ${text}">${s.no}<small>${text}</small></button>`
+  }).join('');
+  return `<div class="tierGroup"><div class="row spread"><b>${tier}</b><small>${Number.isFinite(low)?'From '+rs(low):'Sold out'}</small></div><div class="map">${buttons}</div></div>`
+ }).join('')
 }
 function grid(i){
  const used=busy(),s=e.stands[i],cols=i>=40?8:14;
- pop(`<h2>Stand ${s.no}</h2>${view(i+'-0-0')}<p>Gate ${gate(i)} · Tap seats then hold. Grey seats are unavailable.</p><form data-form="manual">${s.rowPrices.map((p,r)=>`<details><summary>Row ${r+1} · ${rs(p)}</summary><div class="row">${Array.from({length:cols},(_,c)=>{const k=[i,r,c].join('-');return `<label><input name="seat" value="${k}" type="checkbox" ${used.has(k)?'disabled':''}>${c+1}</label>`}).join('')}</div></details>`).join('')}${submit('Hold selected seats')}</form>${btn('wait','Notify me of openings',i)}`)
+ let first=true;
+ const rows=s.rowPrices.map((p,r)=>{
+  const keys=Array.from({length:cols},(_,c)=>[i,r,c].join('-'));
+  const free=keys.filter(k=>!used.has(k)).length;
+  const open=first&&free;if(open)first=false;
+  return `<details ${open?'open':''}><summary>Row ${r+1} · ${rs(p)} <small>${free} left</small></summary><div class="seatTiles">${keys.map((k,c)=>`<label><input type="checkbox" name="seat" aria-label="Row ${r+1}, seat ${c+1}" value="${k}" ${used.has(k)?'disabled':''}><span>${c+1}</span></label>`).join('')}</div></details>`
+ }).join('');
+ pop(`<h2>Stand ${s.no}</h2><p>${esc(s.name)} · Gate ${gate(i)}<br>Choose up to 8 seats. Grey seats are unavailable.</p><div class="row">${view(i+'-0-0')}${btn('wait','Join waitlist',i)}</div><form data-form="manual">${rows}<div class="seatSummary"><b aria-live="polite">Select seats</b><button class="primary" disabled>Hold for 5 min</button></div></form>`);
+ const f=$('[data-form=manual]');
+ f.onchange=ev=>{
+  const items=new FormData(f).getAll('seat');
+  if(items.length>8){ev.target.checked=false;return note('Choose up to eight seats.')}
+  const total=items.reduce((v,k)=>v+s.rowPrices[+k.split('-')[1]],0);
+  f.querySelector('b').textContent=items.length?items.length+' seat'+(items.length>1?'s':'')+' · '+rs(total):'Select seats';
+  f.querySelector('button').disabled=!items.length
+ }
 }
+
 function recommend(d){
  const n=+d.count,max=+d.max,used=busy();let best=null;
  for(const s of e.stands){
@@ -166,12 +194,12 @@ function recommend(d){
  }
  })
  }
- if(!best)return note('No matching group. Raise the budget or relax filters.');
+ if(!best)$('#choice').replaceChildren();if(!best)return note('No matching group. Raise the budget or relax filters.');
  const k=best.seats[0];
  $('#choice').innerHTML=`<hr><b>View score ${best.score}/100</b><h2>${label(k)}${n>1?' – '+(+k.split('-')[2]+n):''}</h2><p>${n} together · ${rs(best.p*n)} · Based on tier, angle and row. ${best.score<78?'Possible restricted angle. Check the 3D view.':''}</p><div class="row">${btn('hold','Hold for 5 min',best.seats.join(','),'primary')}${view(k,'Preview seat')}</div>`
 }
 function book(){
- return `<div class="cols"><article><h2>Find adjacent seats</h2>${form('recommend',`<div class="fields">${input('count','People',2,'number','required min=1 max=8')}${input('max','Group budget · ₹',6000,'number','required min=0')}</div>`+select('pref','Prioritize',['View','Front','Value'].map(t=>[t,t]))+check('vip','VIP only')+check('shade','Covered / shaded')+check('family','Family section')+check('food','Near food')+check('access','Step-free demo section')+'<small>Illustrative facility and shade zones. Confirm access with the venue.</small>','Find best seats')}<div id="choice"></div></article><article><h2>Availability</h2><div id="availability">${map()}</div><hr>${view()}<p>Choose any stand for manual selection or waitlist alerts.</p>${e.waiting?btn('leave','Leave waitlist'):''}</article></div>`
+ return `<div class="cols"><article><h2>Find adjacent seats</h2>${form('recommend',`<div class="fields">${input('count','People',2,'number','required min=1 max=8')}${input('max','Group budget · ₹',6000,'number','required min=0')}</div>`+select('pref','Prioritize',['View','Front','Value'].map(t=>[t,t]))+check('vip','VIP only')+check('shade','Covered / shaded')+check('family','Family section')+check('food','Near food')+check('access','Step-free demo section')+'<small>Illustrative facility and shade zones. Confirm access with the venue.</small>','Find best seats')}<div id="choice"></div></article><article><h2>Availability</h2><p>Choose a stand to select seats or join the waitlist.</p><div id="availability"></div><div class="row">${view()}</div>${e.waiting?btn('leave','Leave waitlist'):''}</article></div>`
 }
 function checkout(){
  const h=e.own;if(!h)return note('No active hold');
@@ -199,20 +227,72 @@ function stats(){
 }
 
 function settings(){return `<div class="cols"><article><h2>Event controls</h2><div class="row"><b>${e.published?'Public listing':'Unlisted'}</b>${btn('publish',e.published?'Unlist event':'Publish to homepage')}</div><small>Unlisting keeps direct links working. Past events are hidden automatically.</small><hr>${form('edit',details(e)+input('notice','Public announcement',e.notice,'text','maxlength=120'),'Update event')}<small>Only announcements can change during active reservations.</small><hr>${btn('gateKey','Revoke gate link')} ${btn('delete','Delete event')}</article><article><h2>Price editor</h2>${form('price',stand()+input('row','Row · 0 for entire stand',0,'number','required min=0 max=10')+input('price','Price in ₹',1500,'number','required min=0 max=100000'),'Apply price')}<small>Existing holds retain the original price.</small><hr><h2>Block or reopen</h2>${form('block',stand()+`<div class="fields">${input('row','Row',1,'number')}${input('seat','Seat',1,'number')}</div>`,'Toggle availability')}${e.blocked.map(label).join(', ')}</article></div>`}
-function scanner(){return `<article><h2>Gate scanner</h2>${form('scan',select('gate','Current gate',[1,2,3,4].map(g=>[g,'Gate '+g]))+input('code','Scan or paste ticket code'),'Check in')}${btn('camera','Use camera')}<div id="result" role="status"></div><video hidden playsinline muted></video></article>`}
+function scanner(){
+ return `<article class="scanBox"><h2>Gate scanner</h2><p>Select the gate. Scanning a valid ticket checks the guest in immediately.</p>
+ ${select('gate','Current gate',[1,2,3,4].map(g=>[g,'Gate '+g]))}
+ <div class="row">${btn('camera','Use camera','','primary')}${btn('image','Scan QR image')}<input type="file" hidden accept="image/png,image/jpeg,image/webp" id="qrFile"></div>
+ <div id="result" aria-live="polite"></div><video hidden playsinline muted></video><hr>
+ ${form('scan',input('code','Or paste ticket code'),'Check in')}</article>`
+}
+let decoding=false,reader;
 async function scan(code){
- const r=await api('scan',{code,gate:+$('select').value});$('#result').innerHTML=`<hr><h2 class="${r.ok?'good':'bad'}">${esc(r.status)}</h2>`;$('[name=code]').value=''
+ const result=$('#result');if(!result||decoding)return;
+ decoding=true;stop();result.textContent='Checking ticket…';
+ try{
+  const r=await api('scan',{code,gate:+$('[name=gate]').value});
+  result.innerHTML=`<h2 class="${r.ok?'good':'bad'}">${esc(r.status)}</h2>`;
+  if(result.isConnected)$('[name=code]').value=''
+ }catch(err){result.textContent='Check-in failed. '+err.message}
+ finally{decoding=false}
+}
+async function loadReader(){
+ if(window.jsQR)return;
+ await (reader??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='/scanner.js';s.onload=ok;s.onerror=()=>{reader=null;no(Error('Scanner unavailable. Paste the code instead.'))};document.head.append(s)}))
+}
+function imageScan(){
+ const file=$('#qrFile');file.value='';
+ file.onchange=async()=>{
+  if(!file.files.length)return;
+  const result=$('#result');stop();result.textContent='Reading image…';
+  try{
+   const data=file.files[0];
+   if(data.size>10000000)throw Error('Choose a QR image under 10 MB.');
+   await loadReader();
+   const bitmap=await createImageBitmap(data),canvas=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+   const w=canvas.width=Math.max(1,Math.round(bitmap.width*scale)),h=canvas.height=Math.max(1,Math.round(bitmap.height*scale)),ctx=canvas.getContext('2d');
+   ctx.drawImage(bitmap,0,0,w,h);bitmap.close();
+   const qr=jsQR(ctx.getImageData(0,0,w,h).data,w,h);
+   if(!qr)throw Error('No QR found. Crop around the pass code and retry.');
+   if(result.isConnected)await scan(qr.data)
+  }catch(err){result.textContent=err.message}
+ };
+ file.click()
 }
 async function camera(){
- if(!window.jsQR)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='/scanner.js';s.onload=ok;s.onerror=no;document.head.append(s)});
  if(stream){stop();return}
- const v=$('video'),c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true});
- stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
- if(!v.isConnected)return stop();v.srcObject=stream;v.hidden=false;await v.play();$('[data-a=camera]').textContent='Stop camera';
- const current=stream;
- function frame(){if(stream!==current)return;c.width=480;c.height=Math.round(480*v.videoHeight/v.videoWidth);ctx.drawImage(v,0,0,c.width,c.height);const qr=jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height);if(qr){stop();scan(qr.data).catch(x=>note(x.message))}else setTimeout(frame,180)}
- frame()
+ const v=$('video'),result=$('#result');result.textContent='';
+ try{
+  await loadReader();
+  const c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true});
+  const current=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+  if(!v.isConnected){current.getTracks().forEach(t=>t.stop());return}
+  stream=current;v.srcObject=current;v.hidden=false;await v.play();
+  if(stream!==current)return;
+  $('[data-a=camera]').textContent='Stop camera';
+  function frame(){
+   if(stream!==current)return;
+   if(v.readyState>=2&&v.videoWidth){
+    c.width=480;c.height=Math.round(480*v.videoHeight/v.videoWidth);ctx.drawImage(v,0,0,c.width,c.height);
+    const qr=jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+    if(qr){scan(qr.data);return}
+   }
+   setTimeout(frame,180)
+  }
+  frame()
+ }catch{stop();result.textContent='Camera unavailable. Scan a QR image or paste the ticket code.'}
 }
+window.addEventListener('pagehide',()=>stop());
+
 function stop(){stream?.getTracks().forEach(t=>t.stop());stream=null;if($('video')){$('video').hidden=true;$('[data-a=camera]').textContent='Use camera'}}
 function route(t){
  const g=gate(t.i),x=50+100*(g-1),end=80+(t.i%5)*60,y=136-t.r*5;
@@ -223,15 +303,23 @@ $('#language').textContent=hi?'English':'हिन्दी';
 $('#language').onclick=()=>{localStorage.ssLang=hi?'en':'hi';location.reload()};
 function live(){
  $('#live').innerHTML=[e.notice,e.alert?'Seats released in your waitlisted stand. Check availability.':''].filter(Boolean).map(s=>'<div class="alert">'+esc(s)+'</div>').join('');
- if(e.own&&tab!=='Checkout')$('#live').innerHTML+=btn('resume','Resume checkout','', 'primary');
+ if(!gateMode&&e.own&&tab!=='Checkout')$('#live').innerHTML+=btn('resume','Resume checkout','', 'primary');
  if($('#stats'))$('#stats').innerHTML=stats();
- if($('#availability'))$('#availability').innerHTML=map()
+ const board=$('#availability');
+ if(board){
+  const stamp=JSON.stringify([e.sold,e.held,e.blocked,e.stands.map(s=>s.rowPrices)]);
+  if(board.lastView!==stamp){
+   board.innerHTML=map();
+   if(board.lastView&&$('#choice')?.children.length)$('#choice').innerHTML='<small>Availability or prices changed. Find seats again to refresh.</small>';
+   board.lastView=stamp
+  }
+ }
 }
 function render(){
  stop();
  const tabs=studio?['Dashboard','Manage','Sheets','Gate','Book','Inbox']:gateMode?['Gate']:['Book','Inbox'];
  if(!tabs.includes(tab)&&(tab!=='Checkout'||!e.own||gateMode))tab=tabs[0];
- $('#stage').innerHTML=`<small>${gateMode?'GATE STAFF':e.admin?'ORGANIZER':'FAN'} / DEMO EVENT</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${esc(e.category)} · ${e.date} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Fan link')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
+ $('#stage').innerHTML=`<small>${gateMode?'GATE STAFF':e.admin?'ORGANIZER':'FAN'} / DEMO EVENT</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${esc(e.category)} · ${e.date} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Share event')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
  $('nav').innerHTML=tabs.map(k=>btn('tab',tr(k),k,k===tab?'active':'')).join('');
  if(tab==='Checkout'&&e.own)checkout();else $('#panel').innerHTML=({Book:book,Inbox:inbox,Dashboard:()=>'<div id="stats"></div>',Sheets:sheets,Gate:scanner,Manage:settings}[tab]||book)();
  live()
@@ -239,10 +327,19 @@ function render(){
 let seq=0;
 async function sync(){const n=++seq,x=await api('view');if(n!==seq)return false;e=x;if(e.admin&&e.sheet?.pairs?.length)localStorage.ssCategories=JSON.stringify(e.sheet.pairs);clock=e.now-Date.now();return true}
 async function change(a,d={},next=tab){const r=await api(a,d);await sync();$('dialog').close();tab=next;render();return r}
-function tick(){if($('#timer')){const n=Math.max(0,Math.ceil(((e.own?.until||0)-Date.now()-clock)/1000));$('#timer').textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');if(!n){tab='Book';render();note('Hold expired')}}}
+function tick(){if($('#timer')){const n=Math.max(0,Math.ceil(((e.own?.until||0)-Date.now()-clock)/1000));$('#timer').textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');if(!n){e.own=null;tab='Book';render();note('Hold expired');sync().then(()=>live()).catch(err=>note(err.message))}}}
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 const share=(title,url)=>pop(`<h2>${title}</h2><input readonly value="${esc(url)}" onclick="this.select()">${btn('copy','Copy link',url)}`);
-async function hold(seats){await change('hold',{seats},'Checkout')}
+async function hold(seats,fromMap=false){
+ if(e.own){
+  if(e.own.seats.join(',')===seats.join(',')){$('dialog').close();tab='Checkout';render();return}
+  if(!confirm('Replace your current seat hold with this selection?'))return;
+ }
+ const body={seats,replace:e.own?.order};
+ if(!fromMap)body.quote=seats.map(k=>{const [i,r]=k.split('-');return e.stands[i].rowPrices[r]});
+ try{await change('hold',body,'Checkout');$('#panel').scrollIntoView({block:'start'})}
+ catch(err){$('dialog').close();if(await sync()){tab='Book';render()}throw err}
+}
 async function mail(order){await api('mail',{order});note('Email accepted by provider')}
 async function action(a,v){
  if(a==='reloadOrders')return websiteOrders();
@@ -251,8 +348,8 @@ async function action(a,v){
  if(a==='refreshSheet'){await sync();render()}
  if(a==='copyScript')await copyScript();
  if(a==='sheetOff'&&confirm('Revoke this connection? Existing sheet records will remain.'))await change(a);
- if(a==='tab'){tab=v;await sync();render();window.scrollTo(0,0)}
- if(a==='resume'){tab='Checkout';render()}
+ if(a==='tab'){await sync();tab=v;render();window.scrollTo(0,0)}
+ if(a==='resume'){await sync();tab=e.own?'Checkout':'Book';render();if(!e.own)note('This hold expired.')}
  if(a==='stand')grid(+v);
  if(a==='hold')await hold(v.split(','));
  if(a==='share')share('Fan access',base);
@@ -260,7 +357,7 @@ async function action(a,v){
  if(a==='share'||a==='staff'){const r=await api('linkQR',{kind:a==='share'?'fan':'gate'});if($('dialog').open)$('#sheet').insertAdjacentHTML('beforeend','<img src="'+r.image+'" alt="Open on phone">')}
  if(a==='copy'){await navigator.clipboard.writeText(v);$('dialog').close();note('Copied')}
  if(a==='fav'){const k='fav'+id;if(localStorage[k])localStorage.removeItem(k);else localStorage[k]=1;remember();render()}
- if(a==='release')await change(a,{},'Book');
+ if(a==='release')await change(a,{order},'Book');
  if(a==='fail')note('Payment failed. Hold kept until expiry. Retry now.');
  if(a==='wait'||a==='leave'){await change('wait',{i:+v,leave:a==='leave'});note(a==='wait'?'Watching for released seats':'Left waitlist')}
  if(a==='transfer'){const r=await api(a,{ticket:v});share('One-time transfer',base+'#invite='+r.invite)}
@@ -273,7 +370,7 @@ async function action(a,v){
  if(a==='pdf')download(await api('pdf',{order:v}),'SeatSphere-'+v+'.pdf');
  if(a==='mail')await mail(v);
  if(a==='calendar')download(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SeatSphere//Demo//EN\r\nBEGIN:VEVENT\r\nUID:'+id+'@seatsphere\r\nDTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z\r\nDTSTART;TZID=Asia/Kolkata:'+e.date.replaceAll('-','')+'T'+e.time.replace(':','')+'00\r\nSUMMARY:'+e.title.replace(/[\\,;]/g,'\\$&')+'\r\nBEGIN:VALARM\r\nTRIGGER:-PT1H\r\nACTION:DISPLAY\r\nDESCRIPTION:SeatSphere\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'],{type:'text/calendar'}),'match.ics');
- if(a==='camera')await camera();
+ if(a==='image')imageScan();if(a==='camera')await camera();
  if(a==='print')print();
  if(a==='csv')download(new Blob(['Order,Name,Stand,Row,Seat,INR,Status\r\n'+e.records.map(t=>[t.order,'"'+t.name.replace(/^\s*[=+\-@]/,"'").replaceAll('"','""')+'"',t.no,t.r+1,t.c+1,t.price,t.entry?'Entered':t.cancelled?'Refunded':'Active'].join(',')).join('\r\n')]),'sales.csv')
 }
@@ -281,9 +378,9 @@ async function send(f){
  const data=new FormData(f),d=Object.fromEntries(data),a=f.dataset.form;
  if(a==='sheetLink'||a==='category'){await change(a,d);if(a==='sheetLink')localStorage.ssSheetUrl=d.url;return}
  if(a==='create'){d.time=d.time.slice(0,5);const r=await api(a,d);location.href='?id='+r.id+'&tab=Dashboard';return}
- if(a==='recommend')return recommend(d);
+ if(a==='recommend'){recommend(d);if($('#choice')?.children.length)$('#choice').scrollIntoView({block:'nearest'});return}
  if(a==='manual')return hold(data.getAll('seat'));
- if(a==='buy'){const r=await change(a,{...d,names:data.getAll('guest'),order},'Inbox');if(d.mail)await mail(r.order);else note('Confirmed · PDF ready in your ticket inbox');return}
+ if(a==='buy'){const r=await change(a,{...d,names:data.getAll('guest'),order},'Inbox');$('#panel').scrollIntoView({block:'start'});if(d.mail)await mail(r.order);else note('Confirmed · PDF ready in your ticket inbox');return}
  if(a==='scan')return scan(d.code);
  if(a==='price')await change(a,{i:+d.i,r:d.row-1,price:+d.price});
  if(a==='block')await change(a,{seat:[d.i,d.row-1,d.seat-1].join('-')});
@@ -300,7 +397,7 @@ document.onsubmit=x=>{x.preventDefault();run(x.submitter||x.target,()=>send(x.ta
  if(gateMode&&!e.staff)throw Error('Ask the organizer for a fresh gate link.');
  if(!gateMode)remember();if(e.own&&tab==='Book')tab='Checkout';
  const seats=!studio&&!gateMode&&params.get('seats');
- if(seats){history.replaceState(null,'',base);try{await hold(seats.split(','))}catch(x){note(x.message)}}
+ if(seats){history.replaceState(null,'',base);try{await hold(seats.split(','),true)}catch(x){note(x.message)}}
  render();
  if(frag.has('invite'))pop('<h2>Claim transfer</h2>'+form('claim',input('name','Fictional name'),'Accept pass'));
  setInterval(tick,1000);
