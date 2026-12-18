@@ -7,14 +7,19 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
 const studio=/^\/admin\/?$/.test(location.pathname);
 if(studio){
  document.title='SeatSphere • Admin';
- const homeLink=$('header a[href="/demo.html"]');homeLink.href='/admin';homeLink.textContent='My events'
+ const homeLink=$('header a[href="/demo.html"]');homeLink.href='/admin';homeLink.textContent='Events';
+ $('#language').hidden=true;
+ const logout=document.createElement('button');logout.textContent='Sign out';logout.id='adminSignOut';$('header').append(logout);
+ logout.onclick=async()=>{try{await ownerRequest('logout');location.replace('/admin')}catch(err){note(err.message)}};
+ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
 }
 const gateMode=!studio&&params.has('gate'),key=gateMode?sessionStorage['gate'+id]:device;
 let e,tab=gateMode?'Gate':params.get('tab')||(studio?'Dashboard':'Book'),clock=0,stream,toastTime,closing=false,order,refreshing=false;
 const saved=()=>JSON.parse(localStorage.rooms||'{}'),remember=()=>{const a=saved();a[id]=e.title;localStorage.rooms=JSON.stringify(a)};
 function note(s){const t=$('#toast');if($('dialog').open){let v=$('#sheet .alert');if(!v){v=document.createElement('div');v.className='alert';$('#sheet').prepend(v)}v.textContent=s;return}t.textContent=s;t.hidden=false;clearTimeout(toastTime);toastTime=setTimeout(()=>t.hidden=true,4200)}
 async function api(action,data={}){
- const r=await fetch(studio?'/api/admin':'/api/demo',{method:'POST',headers:{'Content-Type':'application/json','x-demo-key':key||'',...(action==='mail'?{Authorization:'Bearer '+localStorage.t}:{})},body:JSON.stringify({id,action,...data})});
+ const r=await fetch(studio?'/api/admin':'/api/demo',{method:'POST',headers:{'Content-Type':'application/json','x-demo-key':key||'',...(studio?{'X-SS-Admin':'1'}:{}),...(action==='mail'?{Authorization:'Bearer '+localStorage.t}:{})},body:JSON.stringify({id,action,...data})});
+ if(studio&&r.status===401){location.reload();throw Error('Sign in again')}
  if(r.ok&&action==='pdf')return r.blob();
  const d=await r.json();if(!r.ok)throw Error(d.error);return d
 }
@@ -57,16 +62,34 @@ function fanHome(){
  $('#stage').innerHTML='<small>SEATSPHERE / EVENTS</small><h1>Your events</h1><p>Open a fan link or scan an event QR code to start booking. Return here to find your tickets on this device.</p><a class="btn primary" href="/">Explore stadiums ↗</a>';
  $('#panel').innerHTML='<div class="cards">'+Object.entries(saved()).reverse().filter(([k])=>/^[a-f0-9]{32}$/.test(k)).map(([k,v])=>'<article><h2>'+(localStorage['fav'+k]?'★ ':'')+esc(v)+'</h2><div class="row"><a class="btn primary" href="?id='+k+'">Book seats</a><a class="btn" href="?id='+k+'&tab=Inbox">My tickets</a></div></article>').join('')+'</div>'
 }
+async function ownerRequest(path,body={}){
+ const r=await fetch('/api/admin/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-SS-Admin':'1'},body:JSON.stringify(body)});
+ if(r.status===401){location.reload();throw Error('Session expired')}
+ const result=await r.json();if(!r.ok)throw Error(result.error);return result
+}
+async function websiteOrders(cancel){
+ const orders=await ownerRequest('orders',cancel?{cancel}:{});
+ const region=$('#orders');if(!region)return;
+ region.innerHTML='<div class="row spread"><h2>Website bookings</h2>'+btn('reloadOrders','Refresh')+'</div><p>Bookings from the main stadium map. Open an event above for its attendee register.</p><input type="search" placeholder="Search name, venue, date or booking ID" aria-label="Search website bookings"><div id="orderResults"></div>';
+ const search=region.querySelector('input');
+ const draw=()=>{
+ const matches=orders.filter(o=>[o.name,o.id,o.event_date,o.stadium_name].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
+ $('#orderResults').innerHTML=matches.map(o=>`<hr><div class="row spread"><div><b>${esc(o.name)} · ${rs(o.total)}</b><br>${esc(o.stadium_name)} · ${esc(o.event_date)}<small>${esc(o.id)} · ${esc(o.sec_name)} · ${o.seats.map(k=>{const [r,c]=k.split('-').map(Number);return 'R'+(r+1)+' S'+(c+1)}).join(', ')}</small></div>${o.active?btn('cancelOrder','Cancel booking',o.id):'<small>Cancelled</small>'}</div>`).join('')||'<small>No bookings found.</small>'
+ };
+ search.oninput=draw;draw()
+}
+
+
 async function home(){
  if(!studio)return fanHome();
  const owned=await api('owned');
  $('#stage').innerHTML='<small>SEATSPHERE / ADMIN</small><h1>Event management</h1><p>Create a private practice event. Share the fan link with a judge and open the gate scanner on another phone.</p><a href="/">Explore all stadiums ↗</a>';
  const list=await(await fetch('/api/stadiums')).json();const group=x=>categories().find(r=>r[0].toLowerCase()===x.name.toLowerCase())?.[1]||x.sport;
- $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create',select('filter','Stadium category',[['','All categories'],...[...new Set(list.map(group))].map(x=>[x,x])])+select('stadium','Venue',[])+input('category','Event category','','text','required maxlength=60')+details(),'Create & open dashboard')}</article><article><h2>My events</h2><p>This browser holds your organizer access and tickets. Keep site data until the demo ends.</p>${Object.entries(owned).map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}<hr><b>Live demo checklist</b><ol><li>Set prices and share the fan link.</li><li>Find seats or open the 3D bowl.</li><li>Confirm a test payment and open the PDF.</li><li>Scan twice to demonstrate duplicate protection.</li></ol></article></div>`
+ $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create',select('filter','Stadium category',[['','All categories'],...[...new Set(list.map(group))].map(x=>[x,x])])+select('stadium','Venue',[])+input('category','Event category','','text','required maxlength=60')+details(),'Create & open dashboard')}</article><article><h2>All events</h2><p>Open an event to manage tickets, revenue and attendance. Practice events expire after seven days.</p>${Object.entries(owned).map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}<hr><b>Live demo checklist</b><ol><li>Set prices and share the fan link.</li><li>Find seats or open the 3D bowl.</li><li>Confirm a test payment and open the PDF.</li><li>Scan twice to demonstrate duplicate protection.</li></ol></article></div>`
  const f=$('form').elements;
  f.stadium.onchange=()=>f.category.value=group(list.find(x=>x.id===f.stadium.value));
  f.filter.onchange=()=>{f.stadium.replaceChildren(...list.filter(x=>!f.filter.value||group(x)===f.filter.value).map(x=>new Option(x.name+' · '+x.city,x.id)));f.stadium.onchange()};
- f.filter.onchange()
+ f.filter.onchange();const orders=document.createElement('article');orders.id='orders';orders.style.marginTop='16px';$('#panel').append(orders);websiteOrders().catch(err=>note(err.message))
 }
 const busy=()=>new Set([...e.held,...e.blocked,...e.sold]);
 function map(){
@@ -159,6 +182,8 @@ const share=(title,url)=>pop(`<h2>${title}</h2><input readonly value="${esc(url)
 async function hold(seats){await change('hold',{seats},'Checkout')}
 async function mail(order){await api('mail',{order});note('Email accepted by provider')}
 async function action(a,v){
+ if(a==='reloadOrders')return websiteOrders();
+ if(a==='cancelOrder'&&confirm('Cancel the entire simulated booking and release its seats?'))return websiteOrders(v);
  if(a==='refreshSheet'){await sync();render()}
  if(a==='copyScript')await copyScript();
  if(a==='sheetOff'&&confirm('Revoke this connection? Existing sheet records will remain.'))await change(a);

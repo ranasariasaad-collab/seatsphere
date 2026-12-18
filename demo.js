@@ -43,7 +43,7 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser})=>{
  if(a==='owned'){
  check(studio);
  const field=k=>process.env.DATABASE_URL?"data::jsonb->>'"+k+"'":"json_extract(data,'$."+k+"')";
- const rows=await Q("SELECT id,"+field('title')+" AS title FROM judge_events WHERE expires>? AND "+field('admin')+"=? ORDER BY expires DESC",[Date.now(),actor]);
+ const rows=await Q("SELECT id,"+field('title')+" AS title FROM judge_events WHERE expires>? ORDER BY expires DESC",[Date.now()]);
  return res.json(Object.fromEntries(rows.map(r=>[r.id,r.title])))
  }
  if(a==='create'){
@@ -57,8 +57,8 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser})=>{
  for(let retry=0;retry<8;retry++){
  const now=Date.now(),[row]=await Q('SELECT * FROM judge_events WHERE id=? AND expires>?',[b.id,now]);
  check(row,'Event expired or unavailable');
- const e=JSON.parse(row.data),admin=studio&&actor===e.admin,staff=admin||key===e.gate;
- if(studio&&!admin)return res.status(403).json({error:'Open this event in the browser that created it.'});
+ const e=JSON.parse(row.data),admin=studio,staff=admin||key===e.gate;
+ // The server requires an active owner session for every studio request.
  const stands=sections(find(e.stadium));
  for(const s of stands){s.rowPrices=s.rowPrices.map((p,r)=>e.prices[s.i+'-'+r]??p);s.price=Math.min(...s.rowPrices)}
  e.holds=e.holds.filter(h=>h.until>now);
