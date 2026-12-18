@@ -970,7 +970,7 @@ function resize(){previousView="";
 }
 addEventListener('resize',resize);resize();
 const RC=new THREE.Raycaster(),M=new THREE.Vector2();
-function pick(e){if(!G)return null;const b=cv.getBoundingClientRect();M.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);RC.setFromCamera(M,cam);const h=RC.intersectObjects(meshes)[0];return h?h.object.userData.i:null}
+function pick(e){if(!G)return null;const b=cv.getBoundingClientRect();M.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);RC.setFromCamera(M,cam);const h=RC.intersectObjects(meshes)[0];if(h&&RC.intersectObjects(G.userData.mediaFaces||[])[0]?.distance<h.distance)return null;return h?h.object.userData.i:null}
 cv.addEventListener('pointerdown',e=>{drag=true;moved=0;px=e.clientX;py=e.clientY;lastT=performance.now();cv.setPointerCapture(e.pointerId);if(pts.size)moved=100});
 cv.addEventListener('pointermove',e=>{if(drag&&pts.size<2){const dx=e.clientX-px,dy=e.clientY-py;moved+=Math.abs(dx)+Math.abs(dy);px=e.clientX;py=e.clientY;lastT=performance.now();
   if(tw?.route)return;
@@ -1245,7 +1245,7 @@ function grounds({add,mat,lit,box,beam,band,windows,edge,top,depth,H,deck,sill,i
  const t=j*TAU/20;
  beam(P(t,depth+.47,H+.87),P(t,depth+.47,H+1.75),.16,marker)
  }
- const angle=cr?Math.PI:1.5*Math.PI;data.booth=P(angle,edge+1,top+6.5);
+ const angle=cr?TAU/40:1.5*Math.PI;data.booth=P(angle,edge-4,top+5.4);
  const glass=lit(0xffffff,tex(1024,160,x=>{
  x.fillStyle='#142539';x.fillRect(0,0,1024,160);
  for(let j=0;j<12;j++){const a=j*85;
@@ -1284,22 +1284,33 @@ function grounds({add,mat,lit,box,beam,band,windows,edge,top,depth,H,deck,sill,i
   }
  }
  const pressSign=lit(0xffffff,tex(1024,72,x=>{
- x.fillStyle='#091521';x.fillRect(0,0,1024,72);x.fillStyle='#f4e9cd';x.font='bold 46px Arial';x.textAlign='center';x.fillText('C O M M E N T A R Y   /   M E D I A',512,53)
+ x.fillStyle='#091521';x.fillRect(0,0,1024,72);x.fillStyle='#f4e9cd';x.font='bold 46px Arial';x.textAlign='center';x.fillText('COMMENTARY BOX    /    STAFF ONLY',512,53)
  }));
- const length=cr?A.b+edge:A.a+edge,arc=15/length;
- const sector=(d,e,y,z,m)=>add(surface(angle-arc,angle+arc,d,e,y,z,18),m);
- sector(edge-1.2,edge-1.2,top+1,top+5.1,glass);
- sector(edge-1.25,edge-1.25,top+.25,top+1.5,pressSign);
- sector(edge-2,edge+5,top+5.13,top+5.25,dark);
- sector(edge+5,edge+5,top+.25,top+5.25,glass);
- sector(edge-2.25,edge-2.25,top+4.8,top+5.08,warm);
- for(let j=0;j<=12;j++){
-  const t=angle-arc+2*arc*j/12;
-  beam(P(t,edge-1.36,top+1.45),P(t,edge-1.36,top+5.17),.17,metal);
-  beam(P(t,edge-2,top+5.2),P(t,edge+5,top+5.32),.14,rim)
+ const length=cr?A.b+edge:A.a+edge,arc=18/length;
+ // Broadcast suite projects into the bowl, outside the seat inventory.
+ const front=edge-4,back=edge+.1;
+ data.mediaFaces=[];
+ const sector=(d,e,y,z,m)=>{
+  const panel=add(surface(angle-arc,angle+arc,d,e,y,z,24),m);
+  data.mediaFaces.push(panel)
+ };
+ sector(front,front,top+1.16,top+4.82,glass);
+ sector(front-.14,front-.14,top-.1,top+1.22,pressSign);
+ sector(front-.42,back,top+4.85,top+5.14,dark);
+ sector(front-.42,front-.42,top+4.72,top+4.95,warm);
+ sector(front-.42,back,top-.16,top-.16,dark);
+ sector(back,back,top,top+5.14,glass);
+ for(let n=0;n<=12;n++){
+  const t=angle-arc+2*arc*n/12;
+  beam(P(t,front-.07,top+1.21),P(t,front-.07,top+4.82),.13,metal);
+  beam(P(t,front-.42,top+4.94),P(t,back,top+5.27),.12,rim);
+  if(n%3===0)beam(P(t,front,top-.15),P(t,edge,top-1),.2,dark)
  }
- sector(edge-2,edge-2,top+5.1,top+5.35,rim);
- for(const side of [-1,1])beam(P(angle+side*arc,edge-1.2,top+.3),P(angle+side*arc,edge-1.2,top+5.3),.34,metal);
+ for(const t of [angle-arc,angle+arc]){
+  const p=P(t,front,top),q=P(t,back,top);
+  const side=box(.24,5,p.distanceTo(q),dark,p.clone().lerp(q,.5).add(V(0,2.48,0)));
+  side.lookAt(q.clone().add(V(0,2.48,0)))
+ }
  for(let j=0;j<104;j++){
  const t=j*TAU/104;
  fieldLights.push(P(t,profile.roof==='none'?edge-.5:inner,top+(profile.roof==='none'?1:3.5)));
@@ -1408,7 +1419,20 @@ function labelStands(w,h,occupied){
  }
 }
 
+const pressTag=document.createElement('div');
+pressTag.id='broadcastLabel';pressTag.hidden=true;
+pressTag.innerHTML='<strong>Commentary box</strong><span>Staff only · No booking</span>';
+document.body.append(pressTag);
+const pressVector=new THREE.Vector3();
 function markers(){
+ pressTag.hidden=true;
+ if(G?.userData.booth&&S.mode==='seat'&&!tw&&!exterior){
+  const p=pressVector.copy(G.userData.booth).project(cam);
+  const x=(1+p.x)*cv.clientWidth/2,y=(1-p.y)*cv.clientHeight/2;
+  if(Math.abs(p.z)<1&&x>76&&x<cv.clientWidth-76&&y>128&&y<cv.clientHeight-90){
+   pressTag.style.left=Math.round(x)+'px';pressTag.style.top=Math.round(y)+'px';pressTag.hidden=false
+  }
+ }
  if(!G||S.mode!=='orbit'||exterior){standPins.hidden=true;return}
  const w=cv.clientWidth,h=cv.clientHeight;
  const occupied=[];const put=(name,p)=>{
