@@ -282,7 +282,7 @@ function quickSeat(){
  const s=S.ev.sections[S.sec],{r,c}=preview,id=r+'-'+c;
  const sold=S.taken.has(id),button=$('#quickSelect');
  $('#sectionNumber').textContent=s.no;
- $('#standName').textContent=s.name;
+ $('#standName').textContent=s.name+' · Gate '+(1+Math.floor(s.p/5));
  $('#rowNumber').textContent='Row '+(r+1)+'  ·  Seat '+(c+1)+'  ·  '+(sold?'Sold':money(priceOf(s,r)));
  button.textContent=S.taken.size===dimOf(S.sec)[0]*dimOf(S.sec)[1]?'Sold out · Map':sold?'Other seats':S.sel.has(id)?'Review seats':S.sel.size>=8?'Seat map':'Select seat';
  const [rows,cols]=dimOf(S.sec);

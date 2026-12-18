@@ -10,7 +10,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Seatzo","url":"{{BASE}}/"},{"@type":"WebSite","name":"Seatzo","url":"{{BASE}}/"}]}</script>
 
 <link rel="preload" as="fetch" href="/api/stadiums" crossorigin>
-<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/theme.css?v=guide1">
 <link rel="manifest" href="/manifest.json"><link rel="icon" type="image/svg+xml" href="/seatzo-mark.svg"><link rel="apple-touch-icon" href="/icon192.png"><link rel="stylesheet" href="/seatzo.css"></head><body>
 <canvas id="c" aria-label="Interactive stadium. Drag to orbit and tap a stand to open its seats."></canvas>
 <div id="shade"></div>
@@ -47,9 +47,10 @@
 <div id="loading"><span></span>Building your view…</div>
 <nav class="sr" aria-label="All stadiums"><h2>Cricket and football stadiums</h2><!--STADIUMS--></nav>
 <script defer src="/events.js?v=boxoffice1"></script><script src="/three.min.js"></script>
-<script src="/stadium.js"></script>
+<script src="/stadium.js?v=guide1"></script>
 <script defer src="/konva.min.js"></script>
 
 <script src="/graphics.js"></script>
-<script src="/ticket-delivery.js"></script><script src="/app.js?v=seatzo3"></script>
+<script src="/ticket-delivery.js"></script><script src="/app.js?v=guide1"></script>
+<script src="/seat-guide.js"></script>
 </body></html>

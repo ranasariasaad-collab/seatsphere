@@ -483,6 +483,30 @@ function build(st){
   const col=new THREE.Color(tierInk[t]);inks.push(col.r,col.g,col.b,col.r,col.g,col.b)
  }
  far=[];const stamps=[0,1,2].map(bankTexture);
+ // Shared, instanced concourse entrances on the aisles between seating blocks.
+ const portals=Array.from({length:4},(_,k)=>lit(0xffffff,tex(512,96,x=>{
+  x.fillStyle='#095dba';x.fillRect(0,0,256,96);
+  x.fillStyle='#00794e';x.fillRect(256,0,256,96);
+  x.fillStyle='white';x.font='bold 48px Arial';x.textAlign='center';
+  x.fillText('ENTRY '+(k+1),128,65);x.fillText('EXIT ↑',384,65)
+ })));
+ const recess=lit(0x080f19);
+ function concourse(base,number,width){
+  const angle=Math.atan2(-base.x,-base.z);
+  const local=(x,y,z)=>V(x,y,z).applyAxisAngle(V(0,1,0),angle).add(base);
+  const slab=(w,h,l,m,x,y,z)=>box(w*width,h,l,m,local(x*width,y,z),angle);
+  slab(3.6,2.55,.1,recess,0,1.27,0);
+  slab(4,.18,1.55,metal,0,2.63,-.48);
+  slab(3.96,.74,.16,portals[number],0,2.98,.22);
+  slab(3.5,.055,.12,light,0,2.5,.16);
+  for(const side of [-1,1]){
+   slab(.2,2.62,1.52,concrete,side*1.88,1.31,-.48);
+   slab(.09,1.94,.08,metal,side*1.43,.98,.08);
+   beam(local(side*1.6*width,.9,.16),local(side*.88*width,.6,.16),.066,gold)
+  }
+  slab(.1,2.46,.15,metal,0,1.23,.14);
+  for(let j=0;j<4;j++)slab(3.55,.11,.3,concrete,0,.05-j*.1,.24+j*.3)
+ }
  const stairs=lit(0xffffff,tex(64,512,x=>{
  x.fillStyle=profile.design==='gold'?'#dca339':'#9a9c9f';x.fillRect(0,0,64,512);
  for(let i=0;i<32;i++){x.fillStyle='#303940';x.fillRect(0,16*i,64,5);x.fillStyle='#fffc';x.fillRect(0,16*i+6,64,2)}
@@ -501,7 +525,11 @@ function build(st){
  add(surface(v,v+.016,d,d+w,h,h+rise,4),stairs);
  if(s.t!==2){
  const lo=P(v+.008,d,h),hi=P(v+.008,d+w,h+rise);
+ const middle=lo.clone().lerp(hi,.54);
+ const span=P(v,d+.54*w,h+.54*rise).distanceTo(P(v+.016,d+.54*w,h+.54*rise));
+ concourse(middle,Math.floor(s.p/5),Math.min(1,span/4+.16));
  for(let j=0;j<4;j++){
+ if(j===2)continue;
  const first=lo.clone().lerp(hi,j/4+.04),last=lo.clone().lerp(hi,j/4+.21);
  const p=first.clone().add(V(0,.78,0)),q=last.clone().add(V(0,.78,0));
  beam(first,p,.044,metal);beam(p,q,.048,metal);beam(last,q,.044,metal)
@@ -1216,7 +1244,7 @@ function grounds({add,mat,lit,box,beam,band,windows,edge,top,depth,H,deck,sill,i
  entryLights.push(V(q.x,4.9,q.z))
  }
  add(surface(t-.031,t+.031,edge+1.52,edge+1.52,3.2,5.4,10),lit(0xffffff,tex(256,64,x=>{
- x.fillStyle='#f2c567';x.fillRect(0,0,256,64);x.translate(128,46);x.scale(-1,1);x.fillStyle='#111820';x.font='bold 41px Arial';x.textAlign='center';x.fillText('GATE '+(j/10+1),0,0)
+ x.fillStyle='#f2c567';x.fillRect(0,0,256,64);x.translate(128,46);x.scale(-1,1);x.fillStyle='#111820';x.font='bold 41px Arial';x.textAlign='center';x.fillText('GATE '+(1+Math.floor(j/40)),0,0)
  })));
  }
  if(j%4===0){

@@ -432,3 +432,23 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 #matchCalendar .quickDates{border-top:var(--hair);padding-top:13px;margin-top:14px}
 #matchCalendar .quickDates button{background:#ffffff0b;padding:0 12px;font-size:13px}
 #matchCalendar .quickDates button:last-child{margin-left:auto;background:none;color:#bec9da}
+
+#rail #askSeatzo{position:relative;background:var(--lime);color:#101608;border:1px solid #ffffff50;border-radius:13px;box-shadow:0 5px 20px #0005}
+#askSeatzo span{position:absolute;right:calc(100% + 7px);white-space:nowrap;padding:5px 9px;border-radius:8px;background:#090f1eee;font-size:12px;color:white}
+#seatGuide{margin:auto 18px auto auto;border:var(--hair);border-radius:22px;padding:0;background:linear-gradient(150deg,#1c2635,#0d111b 65%);color:white;box-shadow:0 20px 90px #0009;width:min(390px,100vw - 24px);max-width:none;height:min(570px,100dvh - 32px);max-height:none}
+#seatGuide[open]{display:flex;flex-direction:column}
+#seatGuide::backdrop{background:#06091355}
+#seatGuide .guideHead,#seatGuide form{display:flex;align-items:center;gap:8px;padding:16px;justify-content:space-between}
+#seatGuide .guideHead{border-bottom:var(--hair)}
+#seatGuide strong{font-size:20px;letter-spacing:-.6px}
+#seatGuide small{display:block;color:#bfcbdb;font-size:12px}
+#seatGuide [role=log]{flex:1;overflow:auto;padding:16px;overscroll-behavior:contain}
+#seatGuide [role=log]>div{max-width:92%;border-radius:15px 15px 15px 3px;background:#222f40;padding:12px;margin-bottom:12px;white-space:pre-line;overflow-wrap:anywhere;line-height:1.6;width:fit-content}
+#seatGuide [role=log]>.mine{margin-left:auto;background:#efffcf;color:#121909;border-radius:15px 15px 3px 15px}
+#seatGuide button{padding:9px;border:var(--hair);border-radius:10px;font-size:12px;min-height:36px}
+#seatGuide .ideas{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px}
+#seatGuide input{background:#080e19;border:var(--hair);border-radius:12px;padding:12px;font-size:16px;min-width:0;flex:1;margin:0}
+#seatGuide form button,#seatGuide .reply button{background:var(--lime);color:#101608}
+#seatGuide .reply button{display:flex;margin-top:9px;font-size:14px;padding-inline:14px}
+@media(max-width:650px){#seatGuide{margin:auto}#askSeatzo span{display:none}}
+@media(max-height:540px){#seatGuide .ideas,#askSeatzo span{display:none}#seatGuide .guideHead,#seatGuide form{padding:8px}#rail{gap:3px}}
