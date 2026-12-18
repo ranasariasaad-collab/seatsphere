@@ -173,11 +173,4 @@ app.get('/stadium/:id',(q,s)=>{const x=find(q.params.id);if(!x)return s.status(4
 const delivery=require('./delivery').setup({app,Q,A,auth,signedUser,googleClient,clientId,BASE,find,sections,pdf:require('./demo').ticketsPDF});
 require('./demo')({app,Q,find,sections,dims,okDate,signedUser,delivery});
 setInterval(()=>Q('DELETE FROM judge_events WHERE expires<=?',[Date.now()]).catch(console.error),3600000).unref();
-async function insertSampleMatch(){
- if((process.env.RENDER_EXTERNAL_HOSTNAME||new URL(BASE).hostname)!=='seatzo-s9ej.onrender.com')return;
- const stadium='narendra-modi-stadium',venue=find(stadium);
- if(!venue)return;
- const event={id:'8db2f9188d7145a789a6e33a7b579027',title:'India vs Australia (Practice booking)',category:'Cricket',date:'2027-01-03',time:'19:30',stadium,venue:venue.name,notice:'Sample fixture only. No real match, payment or stadium admission.',age:false,published:true,admin:crypto.randomBytes(32).toString('hex'),gate:crypto.randomBytes(16).toString('hex'),created:Date.now(),prices:{},blocked:[],holds:[],tickets:[],log:[],wait:[],alerts:[]};
- await Q('INSERT INTO judge_events(id,rev,data,expires) VALUES(?,0,?,?) ON CONFLICT(id) DO NOTHING',[event.id,JSON.stringify(event),Date.parse('2027-01-10T19:30:00+05:30')])
-}
-init().then(()=>insertSampleMatch().catch(()=>console.error('Sample event unavailable'))).then(()=>app.listen(PORT,()=>console.log(`${BRAND} running at ${BASE}`+(process.env.DATABASE_URL?' (Postgres)':' (SQLite)')))).catch(e=>{console.error(e);process.exit(1)});
+init().then(()=>app.listen(PORT,()=>console.log(`${BRAND} running at ${BASE}`+(process.env.DATABASE_URL?' (Postgres)':' (SQLite)')))).catch(e=>{console.error(e);process.exit(1)});
