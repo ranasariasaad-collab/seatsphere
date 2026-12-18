@@ -458,3 +458,15 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 #seatGuide .reply button{display:flex;margin-top:9px;font-size:14px;padding-inline:14px}
 @media(max-width:650px){#seatGuide{margin:auto}#askSeatzo span{display:none}}
 @media(max-height:540px){#seatGuide .ideas,#askSeatzo span{display:none}#seatGuide .guideHead,#seatGuide form{padding:8px}#rail{gap:3px}}
+
+.myBooking{border:var(--hair);border-radius:14px;padding:10px;margin-bottom:14px}
+.myBooking .row{margin:0;padding:8px;overflow-wrap:anywhere}
+.qrSeat{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 4px;border-top:var(--hair);font-size:13px}
+.qrSeat .ticketGates{margin-bottom:0}
+.seatQr{background:var(--lime);color:#0d1419!important;padding:12px;border-radius:10px;flex:none;font-size:13px;font-weight:800}
+.qrPass{background:#101a26;color:white;text-align:center;width:min(405px,94vw);max-width:none;padding:20px;border:var(--hair);border-radius:20px}
+.qrPass::backdrop{background:#040912de}
+.qrPass .ticketGates{justify-content:center}
+.qrPass img{width:min(100%,48dvh);height:auto;border-radius:9px;image-rendering:pixelated}
+.qrPass small{display:block;margin:10px auto 16px;color:#ccd7e6}
+.qrPass strong{font-size:18px}

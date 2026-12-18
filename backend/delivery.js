@@ -33,6 +33,14 @@ function setup({app,Q,A,auth,signedUser,googleClient,clientId,BASE,find,sections
    return job?.state||'download'
   }catch(err){console.warn('Ticket email could not be queued');return 'download'}
  }
+ const seatCode=(id,seat)=>BASE+'/?booking='+encodeURIComponent(id)+'&seat='+seat;
+ app.get('/api/bookings/:id/qr/:seat',auth,A(async(req,res)=>{
+  const {id,seat}=req.params;
+  const [row]=await Q('SELECT b.id FROM bookings b JOIN seats s ON s.booking_id=b.id WHERE b.id=? AND b.user_id=? AND s.seat=?',[id,req.u.id,seat]);
+  res.set('Cache-Control','private, no-store');
+  if(!row)return res.status(404).json({error:'Seat reservation unavailable'});
+  res.json({image:await require('qrcode').toDataURL(seatCode(row.id,seat),{width:480,margin:4})})
+ }));
  async function attachment(j){
   if(j.room){
    const [row]=await Q('SELECT data FROM judge_events WHERE id=? AND expires>?',[j.room,Date.now()]);
@@ -46,7 +54,7 @@ function setup({app,Q,A,auth,signedUser,googleClient,clientId,BASE,find,sections
   const stand=sections(find(b.stadium))[b.sec];
   const items=JSON.parse(b.seats).map((s,i)=>{
    const [r,c]=s.split('-').map(Number);
-   return {i:b.sec,no:stand.no,r,c,name:'Guest '+(i+1),price:stand.rowPrices[r],method:b.method,order:b.id,extra:'Seat reservation',code:BASE+'/?booking='+encodeURIComponent(b.id)+'&seat='+s}
+   return {i:b.sec,no:stand.no,r,c,name:'Guest '+(i+1),price:stand.rowPrices[r],method:b.method,order:b.id,extra:'Seat reservation',code:seatCode(b.id,s)}
   });
   return pdf({title:'Stadium reservation',venue:b.stadium_name,date:b.event_date,time:''},items)
  }

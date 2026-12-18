@@ -154,3 +154,6 @@ footer a{font-weight:700;color:#e6f2ff}
 /* Show the insertion caret only where text can be edited. */
 :root { caret-color: transparent; }
 :read-write { caret-color: auto; }
+
+.inlineCode{text-align:center;margin:14px auto}
+.inlineCode img{display:block;width:min(100%,260px);height:auto;margin:auto;border-radius:10px;image-rendering:pixelated}

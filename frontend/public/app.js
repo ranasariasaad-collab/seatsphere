@@ -492,16 +492,37 @@ function gateLabels(g){
  if(!g)return '';
  return '<span class="ticketGates"><span>Entry gate '+Number(g.entryGate)+'</span><span>Nearest exit gate '+Number(g.exitGate)+'</span></span>'
 }
+function qrButton(j){
+ return '<button type="button" class="seatQr" data-qr="'+j+'">Show QR</button>'
+}
+async function showSeatQr(b,j){
+ const key=b.seats[j],[r,c]=key.split('-').map(Number);
+ const dialog=document.createElement('dialog');
+ dialog.className='qrPass';dialog.setAttribute('aria-label','Reservation QR');
+ dialog.innerHTML='<strong>'+esc(b.stadiumName)+'</strong><p>'+shortDate(b.date)+' &middot; '+esc(b.secName)+'</p><b>Row '+(r+1)+' &middot; Seat '+(c+1)+'</b>'+gateLabels(b.gates?.[j])+'<div role="status">Loading QR...</div><small>Reservation reference only. Not valid for venue entry.</small><button class="cta">Close</button>';
+ document.body.append(dialog);
+ dialog.querySelector('button').onclick=()=>dialog.close();
+ dialog.onclose=()=>dialog.remove();
+ dialog.onkeydown=ev=>ev.stopPropagation();
+ dialog.showModal();
+ const slot=dialog.querySelector('[role=status]');
+ try{
+  const {image}=await api('/bookings/'+encodeURIComponent(b.id)+'/qr/'+encodeURIComponent(key));
+  const img=new Image();img.alt='Reservation QR for row '+(r+1)+', seat '+(c+1);img.src=image;
+  await img.decode();slot.replaceChildren(img)
+ }catch{slot.textContent='QR unavailable. Close and try again.'}
+}
 function ticket(b,status){
- mod('Your reservation','<div class="pass"><div class="sport">'+shortDate(b.date)+'</div><h3>'+esc(b.stadiumName)+'</h3><small>'+esc(b.addr)+'</small><hr><h4>'+esc(b.secName)+'</h4>'+b.seats.map((x,j)=>{const[r,c]=x.split('-');return '<p>Row '+(+r+1)+' · Seat '+(+c+1)+gateLabels(b.gates?.[j])+'</p>'}).join('')+'<hr><div class="spread"><b>'+esc(b.id)+'</b><strong>'+money(b.total)+'</strong></div></div><p class="help">Saved to My tickets. No charge · Not valid for venue entry.</p><button id="ok" class="cta">Done</button>');
+ mod('Your reservation','<div class="pass"><div class="sport">'+shortDate(b.date)+'</div><h3>'+esc(b.stadiumName)+'</h3><small>'+esc(b.addr)+'</small><hr><h4>'+esc(b.secName)+'</h4>'+b.seats.map((x,j)=>{const[r,c]=x.split('-');return '<p>Row '+(+r+1)+' · Seat '+(+c+1)+gateLabels(b.gates?.[j])+qrButton(j)+'</p>'}).join('')+'<hr><div class="spread"><b>'+esc(b.id)+'</b><strong>'+money(b.total)+'</strong></div></div><p class="help">Saved to My tickets. No charge · Not valid for venue entry.</p><button id="ok" class="cta">Done</button>');
+ mc.querySelectorAll('[data-qr]').forEach(btn=>btn.onclick=()=>showSeatQr(b,+btn.dataset.qr));
  const file=document.createElement('button');file.className='cta';file.textContent='Download PDF ticket';
  file.onclick=()=>ticketDelivery.download(b.id).catch(err=>toast(err.message));
  $('#ok').before(file);if(status){const note=document.createElement('p');note.textContent=ticketDelivery.message(status);file.before(note)}
  $('#ok').onclick=dismiss
 }
 async function tickets(){
- try{const l=await api('/bookings');mod('My tickets',l.length?l.map((b,i)=>'<button class="row" data-book="'+i+'">'+icon('ticket')+'<span>'+esc(b.stadiumName)+'<small>'+shortDate(b.date)+' · '+esc(b.secName)+' · '+b.seats.length+' seat(s)</small>'+b.seats.map((key,j)=>{const [r,c]=key.split('-').map(Number);return '<small>Row '+(r+1)+' · Seat '+(c+1)+'</small>'+gateLabels(b.gates?.[j])}).join('')+'</span><b>'+money(b.total)+'</b>'+icon('right')+'</button>').join(''):'<p class="muted">Your tickets will appear here after you book a seat.</p>');
- mc.onclick=e=>{const b=e.target.closest('[data-book]');if(b)ticket(l[+b.dataset.book])}
+ try{const l=await api('/bookings');mod('My tickets',l.length?l.map((b,i)=>'<div class="myBooking" data-book="'+i+'"><button class="row" data-detail>'+icon('ticket')+'<span>'+esc(b.stadiumName)+'<small>'+shortDate(b.date)+' · '+esc(b.secName)+' · '+b.seats.length+' seat(s)</small></span><b>'+money(b.total)+'</b>'+icon('right')+'</button>'+b.seats.map((key,j)=>{const [r,c]=key.split('-').map(Number);return '<div class="qrSeat"><div>Row '+(r+1)+' &middot; Seat '+(c+1)+gateLabels(b.gates?.[j])+'</div>'+qrButton(j)+'</div>'}).join('')+'</div>').join(''):'<p class="muted">Your tickets will appear here after you book a seat.</p>');
+ mc.onclick=e=>{const b=e.target.closest('[data-book]');if(!b)return;const qr=e.target.closest('[data-qr]');if(qr)showSeatQr(l[+b.dataset.book],+qr.dataset.qr);else if(e.target.closest('[data-detail]'))ticket(l[+b.dataset.book])}
  }catch(e){toast(e.message)}
 }
 (async()=>{

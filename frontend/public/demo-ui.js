@@ -329,9 +329,10 @@ function inbox(){
  <div class="row spread"><small>ORDER ${esc(t.order.toUpperCase())}</small><span class="passState ${t.cancelled?'voided':''}">${t.cancelled?'Cancelled':t.entry?'Checked in':'Reserved'}</span></div>
  <h2>${esc(t.name)}</h2><small>${esc(e.title)} · ${eventDate(e.date)}</small>
  <div class="stub">${[['Stand',t.no],['Row',t.r+1],['Seat',t.c+1]].map(([name,value])=>`<div><small>${name}</small><strong>${value}</strong></div>`).join('')}</div>
+ ${!t.cancelled&&!t.entry?'<div class="inlineCode" data-pass="'+esc(t.id)+'" role="status">Loading QR...</div>':''}
  <div class="ticketGates"><span>Entry gate ${Number(t.entryGate)}</span><span>Nearest exit gate ${Number(t.exitGate)}</span></div>
  <div class="row spread"><span>${t.extra==='Admission'?'Seat reservation':esc(t.extra)}</span><b>${rs(t.price)}</b></div>
- ${t.cancelled?'':`<div class="row">${btn('qr','Show QR',t.id,'primary')}${btn('pdf','PDF',t.order)}${btn('offline','Save offline',t.id)}${btn('route','Directions',t.id)}${view(t.seat,'Seat view')}${btn('calendar','Calendar')}${e.mailReady?btn('mail','Email',t.order):''}</div><small>No charge · Not valid for venue entry</small>${!t.entry?`<details><summary>Manage ticket</summary>${!e.age?btn('transfer','Transfer ticket',t.id):''} ${btn('cancel','Cancel reservation',t.id)}</details>`:''}`}</article>`).join('')+'</div>'+(e.mine.length?'':'<article><h2>No tickets yet</h2><p>Your reservations will appear here.</p>'+btn('tab','Find seats','Book','primary')+'</article>')
+ ${t.cancelled?'':`<div class="row">${t.entry?'':btn('qr','Show QR',t.id,'primary')}${btn('pdf','PDF',t.order)}${btn('offline','Save offline',t.id)}${btn('route','Directions',t.id)}${view(t.seat,'Seat view')}${btn('calendar','Calendar')}${e.mailReady?btn('mail','Email',t.order):''}</div><small>No charge · Not valid for venue entry</small>${!t.entry?`<details><summary>Manage ticket</summary>${!e.age?btn('transfer','Transfer ticket',t.id):''} ${btn('cancel','Cancel reservation',t.id)}</details>`:''}`}</article>`).join('')+'</div>'+(e.mine.length?'':'<article><h2>No tickets yet</h2><p>Your reservations will appear here.</p>'+btn('tab','Find seats','Book','primary')+'</article>')
 }
 
 function stats(){
@@ -445,6 +446,14 @@ function render(){
  $('#stage').innerHTML=`<small>${gateMode?'GATE OPERATIONS':e.admin?'EVENT MANAGEMENT':'SEATZO'} / ${esc(e.category)}</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${eventDate(e.date)} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Share event')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
  $('nav').innerHTML=tabs.map(k=>btn('tab',tr(k),k,k===tab?'active':'')).join('');
  if(tab==='Checkout'&&e.own)checkout();else $('#panel').innerHTML=({Book:book,Inbox:inbox,Dashboard:()=>'<div id="stats"></div>',Sheets:sheets,Gate:scanner,Manage:settings}[tab]||book)();
+ if(tab==='Inbox')$('#panel').querySelectorAll('[data-pass]').forEach(async slot=>{
+  const t=e.mine.find(ticket=>ticket.id===slot.dataset.pass);
+  try{
+   const {image}=await api('qr',{order:t.order,ticket:t.id});
+   const img=new Image();img.src=image;img.alt='Check-in QR for '+label(t.seat);
+   await img.decode();slot.replaceChildren(img)
+  }catch{slot.textContent='QR unavailable. Tap Show QR to retry.'}
+ });
  bindGuide();live()
 }
 let seq=0;
