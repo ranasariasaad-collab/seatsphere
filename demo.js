@@ -28,18 +28,26 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser})=>{
  app.get('/scanner.js',(_,s)=>s.sendFile(require.resolve('jsqr')));
  const limits=new Map();
  setInterval(()=>limits.clear(),60000).unref();
- app.post('/api/demo',async(req,res)=>{
+ app.post(['/api/demo','/api/admin'],async(req,res)=>{
+ const studio=req.path==='/api/admin';
  res.set('Cache-Control','no-store');
  try{
  const b=req.body||{},a=b.action,key=req.get('x-demo-key')||'';
  check(/^[a-f0-9]{32}$/.test(key),'Open the demo again');
  const actor=hash(key),ip=req.ip+':'+a;
- check(['create','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR','sheetLink','sheetOff','sheetRead','sheetAck','category'].includes(a));
+ check(['owned','create','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR','sheetLink','sheetOff','sheetRead','sheetAck','category'].includes(a));
  const count=(limits.get(ip)||0)+1;limits.set(ip,count);
  check(count<=({create:8,mail:4,pdf:30,scan:60,view:500}[a]||100),'Try again in one minute');
  const settings=()=>{check(okDate(b.date)&&new Date(b.date).toISOString().slice(0,10)===b.date&&/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time),'Choose a valid future date and time');
  return {title:clean(b.title),date:b.date,time:b.time,notice:b.notice?clean(b.notice,120):'',age:!!b.age}};
+ if(a==='owned'){
+ check(studio);
+ const field=k=>process.env.DATABASE_URL?"data::jsonb->>'"+k+"'":"json_extract(data,'$."+k+"')";
+ const rows=await Q("SELECT id,"+field('title')+" AS title FROM judge_events WHERE expires>? AND "+field('admin')+"=? ORDER BY expires DESC",[Date.now(),actor]);
+ return res.json(Object.fromEntries(rows.map(r=>[r.id,r.title])))
+ }
  if(a==='create'){
+ check(studio,'Event creation is only available in the organizer portal');
  const st=find(b.stadium);check(st);
  const e={...settings(),category:b.category?clean(b.category,60):st.sport,id:id(),admin:actor,gate:id(),stadium:st.id,venue:st.name,created:Date.now(),prices:{},blocked:[],holds:[],tickets:[],log:[],wait:[],alerts:[]};
  await Q('INSERT INTO judge_events(id,rev,data,expires) VALUES(?,0,?,?)',[e.id,JSON.stringify(e),Date.now()+7*86400000]);
@@ -49,7 +57,8 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser})=>{
  for(let retry=0;retry<8;retry++){
  const now=Date.now(),[row]=await Q('SELECT * FROM judge_events WHERE id=? AND expires>?',[b.id,now]);
  check(row,'Event expired or unavailable');
- const e=JSON.parse(row.data),admin=actor===e.admin,staff=admin||key===e.gate;
+ const e=JSON.parse(row.data),admin=studio&&actor===e.admin,staff=admin||key===e.gate;
+ if(studio&&!admin)return res.status(403).json({error:'Open this event in the browser that created it.'});
  const stands=sections(find(e.stadium));
  for(const s of stands){s.rowPrices=s.rowPrices.map((p,r)=>e.prices[s.i+'-'+r]??p);s.price=Math.min(...s.rowPrices)}
  e.holds=e.holds.filter(h=>h.until>now);

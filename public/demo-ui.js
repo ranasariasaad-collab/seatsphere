@@ -4,12 +4,17 @@ const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toStr
 const device=localStorage.ssDevice||=token(),frag=new URLSearchParams(location.hash.slice(1));
 if(frag.has('gate'))sessionStorage['gate'+id]=frag.get('gate');
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);
-const gateMode=params.has('gate'),key=gateMode?sessionStorage['gate'+id]:device;
-let e,tab=gateMode?'Gate':params.get('tab')||'Book',clock=0,stream,toastTime,closing=false,order,refreshing=false;
+const studio=/^\/admin\/?$/.test(location.pathname);
+if(studio){
+ document.title='SeatSphere • Admin';
+ const homeLink=$('header a[href="/demo.html"]');homeLink.href='/admin';homeLink.textContent='My events'
+}
+const gateMode=!studio&&params.has('gate'),key=gateMode?sessionStorage['gate'+id]:device;
+let e,tab=gateMode?'Gate':params.get('tab')||(studio?'Dashboard':'Book'),clock=0,stream,toastTime,closing=false,order,refreshing=false;
 const saved=()=>JSON.parse(localStorage.rooms||'{}'),remember=()=>{const a=saved();a[id]=e.title;localStorage.rooms=JSON.stringify(a)};
 function note(s){const t=$('#toast');if($('dialog').open){let v=$('#sheet .alert');if(!v){v=document.createElement('div');v.className='alert';$('#sheet').prepend(v)}v.textContent=s;return}t.textContent=s;t.hidden=false;clearTimeout(toastTime);toastTime=setTimeout(()=>t.hidden=true,4200)}
 async function api(action,data={}){
- const r=await fetch('/api/demo',{method:'POST',headers:{'Content-Type':'application/json','x-demo-key':key||'',...(action==='mail'?{Authorization:'Bearer '+localStorage.t}:{})},body:JSON.stringify({id,action,...data})});
+ const r=await fetch(studio?'/api/admin':'/api/demo',{method:'POST',headers:{'Content-Type':'application/json','x-demo-key':key||'',...(action==='mail'?{Authorization:'Bearer '+localStorage.t}:{})},body:JSON.stringify({id,action,...data})});
  if(r.ok&&action==='pdf')return r.blob();
  const d=await r.json();if(!r.ok)throw Error(d.error);return d
 }
@@ -48,10 +53,16 @@ async function copyScript(){
 }
 
 
+function fanHome(){
+ $('#stage').innerHTML='<small>SEATSPHERE / EVENTS</small><h1>Your events</h1><p>Open a fan link or scan an event QR code to start booking. Return here to find your tickets on this device.</p><a class="btn primary" href="/">Explore stadiums ↗</a>';
+ $('#panel').innerHTML='<div class="cards">'+Object.entries(saved()).reverse().filter(([k])=>/^[a-f0-9]{32}$/.test(k)).map(([k,v])=>'<article><h2>'+(localStorage['fav'+k]?'★ ':'')+esc(v)+'</h2><div class="row"><a class="btn primary" href="?id='+k+'">Book seats</a><a class="btn" href="?id='+k+'&tab=Inbox">My tickets</a></div></article>').join('')+'</div>'
+}
 async function home(){
- $('#stage').innerHTML='<small>01 / EVENT STUDIO</small><h1>From seat to stadium.</h1><p>Create a private practice event. Share the fan link with a judge and open the gate scanner on another phone.</p><a href="/">Explore all stadiums ↗</a>';
+ if(!studio)return fanHome();
+ const owned=await api('owned');
+ $('#stage').innerHTML='<small>SEATSPHERE / ADMIN</small><h1>Event management</h1><p>Create a private practice event. Share the fan link with a judge and open the gate scanner on another phone.</p><a href="/">Explore all stadiums ↗</a>';
  const list=await(await fetch('/api/stadiums')).json();const group=x=>categories().find(r=>r[0].toLowerCase()===x.name.toLowerCase())?.[1]||x.sport;
- $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create',select('filter','Stadium category',[['','All categories'],...[...new Set(list.map(group))].map(x=>[x,x])])+select('stadium','Venue',[])+input('category','Event category','','text','required maxlength=60')+details(),'Create & open dashboard')}</article><article><h2>On this device</h2><p>This browser holds your organizer access and tickets. Keep site data until the demo ends.</p>${Object.entries(saved()).reverse().map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}<hr><b>Live demo checklist</b><ol><li>Set prices and share the fan link.</li><li>Find seats or open the 3D bowl.</li><li>Confirm a test payment and open the PDF.</li><li>Scan twice to demonstrate duplicate protection.</li></ol></article></div>`
+ $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create',select('filter','Stadium category',[['','All categories'],...[...new Set(list.map(group))].map(x=>[x,x])])+select('stadium','Venue',[])+input('category','Event category','','text','required maxlength=60')+details(),'Create & open dashboard')}</article><article><h2>My events</h2><p>This browser holds your organizer access and tickets. Keep site data until the demo ends.</p>${Object.entries(owned).map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}<hr><b>Live demo checklist</b><ol><li>Set prices and share the fan link.</li><li>Find seats or open the 3D bowl.</li><li>Confirm a test payment and open the PDF.</li><li>Scan twice to demonstrate duplicate protection.</li></ol></article></div>`
  const f=$('form').elements;
  f.stadium.onchange=()=>f.category.value=group(list.find(x=>x.id===f.stadium.value));
  f.filter.onchange=()=>{f.stadium.replaceChildren(...list.filter(x=>!f.filter.value||group(x)===f.filter.value).map(x=>new Option(x.name+' · '+x.city,x.id)));f.stadium.onchange()};
@@ -132,8 +143,8 @@ function live(){
 }
 function render(){
  stop();
- const tabs=gateMode?['Gate']:['Book','Inbox',...(e.admin?['Dashboard','Manage','Sheets','Gate']:[])];
- if(!tabs.includes(tab)&&tab!=='Checkout')tab=tabs[0];
+ const tabs=studio?['Dashboard','Manage','Sheets','Gate','Book','Inbox']:gateMode?['Gate']:['Book','Inbox'];
+ if(!tabs.includes(tab)&&(tab!=='Checkout'||!e.own||gateMode))tab=tabs[0];
  $('#stage').innerHTML=`<small>${gateMode?'GATE STAFF':e.admin?'ORGANIZER':'FAN'} / DEMO EVENT</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${esc(e.category)} · ${e.date} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Fan link')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
  $('nav').innerHTML=tabs.map(k=>btn('tab',tr(k),k,k===tab?'active':'')).join('');
  if(tab==='Checkout'&&e.own)checkout();else $('#panel').innerHTML=({Book:book,Inbox:inbox,Dashboard:()=>'<div id="stats"></div>',Sheets:sheets,Gate:scanner,Manage:settings}[tab]||book)();
@@ -166,7 +177,7 @@ async function action(a,v){
  if(a==='transfer'){const r=await api(a,{ticket:v});share('One-time transfer',base+'#invite='+r.invite)}
  if(a==='cancel'&&confirm('Cancel pass and refund demo payment?'))await change(a,{ticket:v});
  if(a==='gateKey'&&confirm('Revoke all gate staff links?'))await change(a);
- if(a==='delete'&&confirm('Delete this practice event and all its demo passes?')){await api(a);const x=saved();delete x[id];localStorage.rooms=JSON.stringify(x);location.href='/demo.html'}
+ if(a==='delete'&&confirm('Delete this practice event and all its demo passes?')){await api(a);const x=saved();delete x[id];localStorage.rooms=JSON.stringify(x);location.href='/admin'}
  const t=e.mine.find(x=>x.id===v);
  if(a==='route')route(t);
  if(a==='qr'){const r=await api('qr',{order:t.order,ticket:v});pop(`<h2>Gate ${gate(t.i)}</h2><p>${label(t.seat)}</p><img alt="Pass QR" src="${r.image}"><small>${t.code}</small>${btn('copy','Copy code',t.code)}`)}
@@ -199,7 +210,7 @@ document.onsubmit=x=>{x.preventDefault();run(x.submitter||x.target,()=>send(x.ta
  await sync();
  if(gateMode&&!e.staff)throw Error('Ask the organizer for a fresh gate link.');
  if(!gateMode)remember();if(e.own&&tab==='Book')tab='Checkout';
- const seats=params.get('seats');
+ const seats=!studio&&!gateMode&&params.get('seats');
  if(seats){history.replaceState(null,'',base);try{await hold(seats.split(','))}catch(x){note(x.message)}}
  render();
  if(frag.has('invite'))pop('<h2>Claim transfer</h2>'+form('claim',input('name','Fictional name'),'Accept pass'));
