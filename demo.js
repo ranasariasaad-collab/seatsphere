@@ -26,6 +26,37 @@ function ticketsPDF(e,items){
 }
 module.exports=({app,Q,find,sections,dims,okDate,signedUser})=>{
  app.get('/scanner.js',(_,s)=>s.sendFile(require.resolve('jsqr')));
+ // Serialize only public event information. Holds and attendee data stay server-side.
+ const start=e=>Date.parse(e.date+'T'+e.time+':00+05:30');
+ const expiry=e=>Math.max(Date.now(),start(e))+7*86400000;
+ let cached=null;
+ app.get('/api/events',async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  try{
+   const now=Date.now();
+   if(cached&&cached.until>now)return res.json(cached.list);
+   const rows=await Q('SELECT id,data FROM judge_events WHERE expires>?',[now]);
+   const list=[];
+   for(const row of rows){
+    const e=JSON.parse(row.data),venue=find(e.stadium);
+    if(e.published!==true||!venue||!(start(e)>now))continue;
+    const used=new Set([...e.blocked,...e.tickets.filter(t=>!t.cancelled).map(t=>t.seat),...e.holds.filter(h=>h.until>now).flatMap(h=>h.seats)]);
+    let price=null;
+    for(const s of sections(venue)){
+     const [,cols]=dims(s.i);
+     s.rowPrices.forEach((normal,r)=>{
+      const p=e.prices[s.i+'-'+r]??normal;
+      if(price!==null&&price<=p)return;
+      for(let c=0;c<cols;c++)if(!used.has([s.i,r,c].join('-'))){price=p;break}
+     })
+    }
+    list.push({id:row.id,title:e.title,stadium:e.stadium,venue:venue.name,city:venue.city,category:e.category||venue.sport,date:e.date,time:e.time,age:!!e.age,available:6080-used.size,price})
+   }
+   list.sort((a,b)=>start(a)-start(b));
+   cached={until:now+4000,list};res.json(list)
+  }catch{res.status(503).json({error:'Events unavailable'})}
+ });
+
  const limits=new Map();
  setInterval(()=>limits.clear(),60000).unref();
  app.post(['/api/demo','/api/admin'],async(req,res)=>{
@@ -35,7 +66,7 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser})=>{
  const b=req.body||{},a=b.action,key=req.get('x-demo-key')||'';
  check(/^[a-f0-9]{32}$/.test(key),'Open the demo again');
  const actor=hash(key),ip=req.ip+':'+a;
- check(['owned','create','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR','sheetLink','sheetOff','sheetRead','sheetAck','category'].includes(a));
+ check(['owned','create','publish','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR','sheetLink','sheetOff','sheetRead','sheetAck','category'].includes(a));
  const count=(limits.get(ip)||0)+1;limits.set(ip,count);
  check(count<=({create:8,mail:4,pdf:30,scan:60,view:500}[a]||100),'Try again in one minute');
  const settings=()=>{check(okDate(b.date)&&new Date(b.date).toISOString().slice(0,10)===b.date&&/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time),'Choose a valid future date and time');
@@ -49,8 +80,9 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser})=>{
  if(a==='create'){
  check(studio,'Event creation is only available in the organizer portal');
  const st=find(b.stadium);check(st);
- const e={...settings(),category:b.category?clean(b.category,60):st.sport,id:id(),admin:actor,gate:id(),stadium:st.id,venue:st.name,created:Date.now(),prices:{},blocked:[],holds:[],tickets:[],log:[],wait:[],alerts:[]};
- await Q('INSERT INTO judge_events(id,rev,data,expires) VALUES(?,0,?,?)',[e.id,JSON.stringify(e),Date.now()+7*86400000]);
+ const e={...settings(),published:true,category:b.category?clean(b.category,60):st.sport,id:id(),admin:actor,gate:id(),stadium:st.id,venue:st.name,created:Date.now(),prices:{},blocked:[],holds:[],tickets:[],log:[],wait:[],alerts:[]};
+ check(start(e)>Date.now(),'Choose an upcoming event time in IST');
+ await Q('INSERT INTO judge_events(id,rev,data,expires) VALUES(?,0,?,?)',[e.id,JSON.stringify(e),expiry(e)]);cached=null;
  return res.json({id:e.id})
  }
  check(typeof b.id==='string'&&/^[a-f0-9]{32}$/.test(b.id));
@@ -73,7 +105,7 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser})=>{
  let out={};
  if(a==='view'){
  const {title,date,time,venue,stadium,notice,age}=e;
- const summary={category:e.category||find(e.stadium).sport,title,date,time,venue,stadium,notice,age,admin,staff,sold,held,blocked:e.blocked,stands,own,mine,now,mailReady,expires:+row.expires,waiting:e.wait.find(w=>w.owner===actor),alert:e.alerts.includes(actor)};
+ const summary={published:e.published===true,category:e.category||find(e.stadium).sport,title,date,time,venue,stadium,notice,age,admin,staff,sold,held,blocked:e.blocked,stands,own,mine,now,mailReady,expires:+row.expires,waiting:e.wait.find(w=>w.owner===actor),alert:e.alerts.includes(actor)};
  if(admin)Object.assign(summary,{sheet:e.sheet,gateKey:e.gate,records:e.tickets.map(({code,owner,invite,...t})=>t),log:e.log,queue:e.wait.length});
  return res.json(summary)
  }
@@ -107,18 +139,20 @@ if(a==='linkQR'){
  return res.json({image:await QR.toDataURL(link.replace(/\/$/,'')+'/demo.html?id='+e.id+(b.kind==='gate'?'&gate=1#gate='+e.gate:''),{width:340})})
  }
  if(a==='gateKey'){check(admin);e.gate=id();audit('Gate link rotated')}
- if(a==='delete'){check(admin);await Q('DELETE FROM judge_events WHERE id=?',[b.id]);return res.json({})}
- if(a==='edit'){check(admin);const next=settings();check(!active.length&&!e.holds.length||next.date===e.date&&next.time===e.time&&next.age===e.age&&next.title===e.title,'Only announcements can change after reservations begin');Object.assign(e,next);audit('Event updated')}
+ if(a==='delete'){check(admin);await Q('DELETE FROM judge_events WHERE id=?',[b.id]);cached=null;return res.json({})}
+ if(a==='publish'){check(admin&&typeof b.visible==='boolean');if(b.visible)check(start(e)>now,'Choose a future time first');e.published=b.visible;audit(b.visible?'Listed on homepage':'Removed from homepage')}
+ if(a==='edit'){check(admin);const next=settings();if(next.date!==e.date||next.time!==e.time)check(start(next)>now,'Choose an upcoming event time in IST');check(!active.length&&!e.holds.length||next.date===e.date&&next.time===e.time&&next.age===e.age&&next.title===e.title,'Only announcements can change after reservations begin');Object.assign(e,next);audit('Event updated')}
  if(a==='block'){check(admin);validSeat(b.seat);check(!sold.includes(b.seat)&&!held.includes(b.seat),'Already reserved');e.blocked=e.blocked.includes(b.seat)?e.blocked.filter(k=>k!==b.seat):e.blocked.concat(b.seat);audit('Seat availability updated '+b.seat)}
  if(a==='price'){check(admin&&integer(b.price,0,100000)&&integer(b.i,0,59)&&integer(b.r,-1,dims(b.i)[0]-1));for(let r=0;r<dims(b.i)[0];r++)if(b.r===-1||b.r===r)e.prices[b.i+'-'+r]=b.price;audit('Stand '+stands[b.i].no+' price INR '+b.price)}
  if(a==='wait'){check(integer(b.i,0,59));e.wait=e.wait.filter(w=>w.owner!==actor);e.alerts=e.alerts.filter(x=>x!==actor);if(!b.leave)e.wait.push({owner:actor,i:b.i})}
+ if(a==='hold')check(start(e)>now,'Booking has closed for this event.');
  if(a==='hold')check(!e.holds.some(h=>h.owner===actor&&h.order===b.order),'Existing hold');
  if(a==='release'||a==='hold')e.holds=e.holds.filter(h=>h.owner!==actor);
  if(a==='hold'){
  const seats=b.seats;
  check(Array.isArray(seats)&&seats.length>=1&&seats.length<=8&&new Set(seats).size===seats.length,'Select 1 to 8 seats');
  check(mine.filter(t=>!t.cancelled).length+seats.length<=8,'Eight active tickets per browser per event');
- check(e.holds.length<100&&e.tickets.length<1000,'Demo limit reached');
+ check(e.holds.length<100,'Demo limit reached');
  const prices=seats.map(k=>{const {i,r}=validSeat(k);check(!busy.includes(k)||own?.seats.includes(k),'Seat just reserved. Choose another.');return stands[i].rowPrices[r]});
  out={seats,prices,owner:actor,until:now+300000,order:id().slice(0,12)};e.holds.push(out)
  }
@@ -176,8 +210,9 @@ if(a==='linkQR'){
  if(busy.some(k=>k.startsWith(w.i+'-')&&!after.includes(k))){e.alerts.push(w.owner);e.wait=e.wait.filter(x=>x!==w)}
  }
  // Optimistic compare-and-swap serializes holds, sales and check-ins across processes.
- const saved=await Q('UPDATE judge_events SET data=?,rev=rev+1 WHERE id=? AND rev=? RETURNING rev',[JSON.stringify(e),b.id,row.rev]);
- if(saved.length)return res.json(out)
+ const until=(a==='edit'||a==='publish')&&e.published?expiry(e):row.expires;
+ const saved=await Q('UPDATE judge_events SET data=?,expires=?,rev=rev+1 WHERE id=? AND rev=? RETURNING rev',[JSON.stringify(e),until,b.id,row.rev]);
+ if(saved.length){cached=null;return res.json(out)}
  }
  res.status(409).json({error:'Event busy. Retry.'})
  }catch(err){if(!err.demo)console.error(err.message);res.status(err.demo?400:500).json({error:err.demo?err.message:'Could not complete action'})}

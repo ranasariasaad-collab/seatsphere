@@ -29,7 +29,7 @@
  <button class="pin vipPin" id="vipPin" hidden><i data-icon="crown"></i>VIP</button>
  <button class="pin pressPin" id="pressPin" hidden><i data-icon="mic"></i><span>Commentary</span></button>
  <div id="tag" hidden></div>
- <div id="dockWrap"><div class="hint" id="hint"><i data-icon="hand"></i> Tap a stand to choose seats <em></em> Drag to rotate</div>
+ <div id="dockWrap"><section id="featured" aria-label="Upcoming events" hidden><button data-step="-1" aria-label="Previous event">‹</button><a><time></time><span><strong></strong><small></small></span><b></b></a><button data-step="1" aria-label="Next event">›</button></section><div class="hint" id="hint"><i data-icon="hand"></i> Tap a stand to choose seats <em></em> Drag to rotate</div>
  <nav id="dock" aria-label="Find sections">
  <button id="upper" data-tier="1"><i class="swatch"></i><span>Upper tier<small></small></span></button>
  <button id="lower" data-tier="0"><i class="swatch"></i><span>Lower tier<small></small></span></button>
@@ -48,7 +48,7 @@
 <div id="notice" role="status" hidden></div>
 <div id="loading"><span></span>Building your view…</div>
 <nav class="sr" aria-label="All stadiums"><h2>Cricket and football stadiums</h2><!--STADIUMS--></nav>
-<script src="/three.min.js"></script>
+<script defer src="/events.js"></script><script src="/three.min.js"></script>
 <script src="/stadium.js"></script>
 <script defer src="/konva.min.js"></script>
 

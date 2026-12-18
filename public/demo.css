@@ -12,3 +12,23 @@ form[data-form="create"] :is(select,input) { letter-spacing: normal; min-width: 
  form[data-form="create"] :is(select,input) { padding-inline: 8px }
  form[data-form="create"] select { font-size: 14px }
 }
+
+dialog:has(#arenaQuery){width:min(580px,96vw);padding:clamp(14px,3vw,24px);background:linear-gradient(155deg,#142f3c,#0b1724 52%);box-shadow:0 16px 80px #0009}
+.arenaHeader b{font-size:11px;letter-spacing:.16em}.arenaHeader h2{margin:6px 0 18px;font-size:32px}
+#venueButton,#arenaList button{display:flex;width:100%;align-items:center;text-align:left;gap:13px;padding:13px;background:#0b1b2a;border:1px solid #2a4357;border-radius:14px}
+#venueButton{margin:6px 0 14px;background:#0a1926;border-color:#3c626e}
+#arenaList button{margin:0 0 8px}#arenaList button:hover,#venueButton:hover{background:#193648}
+#arenaList button[aria-pressed=true]{border-color:#64e2bb;background:#103333}
+.arenaText{flex:1;min-width:0;overflow-wrap:anywhere}
+.arenaText strong{display:block;font:800 15px/1.32 M,Arial,sans-serif;letter-spacing:0;color:#fff}
+.arenaText small{margin:4px 0;font-size:12px;line-height:1.5;letter-spacing:0}
+.arenaText em{font:700 10px M,Arial;letter-spacing:.11em;text-transform:uppercase;color:var(--mint)}
+.arenaIcon{display:grid;place-items:center;width:50px;flex-shrink:0;border-radius:13px;background:linear-gradient(140deg,#19534c,#113439);color:#7cf7d0}
+.arenaIcon.blue{background:linear-gradient(140deg,#224469,#172942);color:#94caff}
+.arenaMark,#venueButton>span:last-child{color:var(--mint);font-size:20px}
+#arenaList{max-height:min(52dvh,510px);overflow:auto;overscroll-behavior:contain;scrollbar-color:#3b6770 transparent;scrollbar-width:thin}
+#arenaTabs{display:flex;gap:7px;overflow:auto}#arenaTabs button{padding:8px 14px;min-height:38px;white-space:nowrap;text-transform:capitalize;border-radius:30px}
+#arenaTabs button[aria-pressed=true]{color:#05252a;background:var(--mint)}
+#arenaCount{margin:12px 0}.listing{background:linear-gradient(140deg,#142f3b,#0b1a2b);border-top:3px solid var(--mint)}.listing .row:last-child{margin:20px 0 0}.listing h2{margin-top:15px}
+@media(max-width:440px){.arenaIcon{width:38px}#arenaList button,#venueButton{padding:10px;gap:10px}.arenaText strong{font-size:14px}}
+

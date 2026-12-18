@@ -59,9 +59,34 @@ async function copyScript(){
 
 
 function fanHome(){
- $('#stage').innerHTML='<small>SEATSPHERE / EVENTS</small><h1>Your events</h1><p>Open a fan link or scan an event QR code to start booking. Return here to find your tickets on this device.</p><a class="btn primary" href="/">Explore stadiums ↗</a>';
- $('#panel').innerHTML='<div class="cards">'+Object.entries(saved()).reverse().filter(([k])=>/^[a-f0-9]{32}$/.test(k)).map(([k,v])=>'<article><h2>'+(localStorage['fav'+k]?'★ ':'')+esc(v)+'</h2><div class="row"><a class="btn primary" href="?id='+k+'">Book seats</a><a class="btn" href="?id='+k+'&tab=Inbox">My tickets</a></div></article>').join('')+'</div>'
+ $('#stage').innerHTML='<small>SEATSPHERE / BOX OFFICE</small><h1>Upcoming events</h1><p>Find a match, preview the view and book your seats. All times are in IST.</p><a href="/">Explore stadiums ↗</a>';
+ $('#panel').innerHTML=`<div class="fields"><input id="searchEvents" type="search" aria-label="Search events" placeholder="Search match, venue or city"><select id="sportFilter" aria-label="Event category"><option value="">All categories</option></select></div><div class="row spread"><span id="summary" role="status">Loading events…</span>${btn('refreshEvents','Refresh')}</div><div class="cards" id="upcoming"></div><hr><h2>Recently opened</h2><div class="cards">${Object.entries(saved()).reverse().filter(([k])=>/^[a-f0-9]{32}$/.test(k)).map(([k,v])=>'<article><h2>'+(localStorage['fav'+k]?'★ ':'')+esc(v)+'</h2><div class="row"><a class="btn" href="?id='+k+'">Open event</a><a class="btn" href="?id='+k+'&tab=Inbox">My tickets</a></div></article>').join('')||'<small>Your recent events and tickets will appear here.</small>'}</div>`;
+ const query=$('#searchEvents'),filter=$('#sportFilter');
+ let events=[],pending=false;
+ function draw(){
+  const matches=events.filter(x=>(!filter.value||x.category===filter.value)&&[x.title,x.venue,x.category,x.city].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()));
+  $('#summary').textContent=matches.length+' upcoming · Updated '+new Date().toLocaleTimeString();
+  $('#upcoming').innerHTML=matches.map(x=>`<article class="listing"><div class="row spread"><b>${new Date(x.date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · ${x.time} IST</b><small>${esc(x.category)}${x.age?' · 18+':''}</small></div><h2>${esc(x.title)}</h2><p>${esc(x.venue)} · ${esc(x.city)}</p><strong>${x.available?'From '+rs(x.price):'Sold out'}</strong><small>${x.available.toLocaleString('en-IN')} seats available</small><div class="row"><a class="btn primary" href="?id=${x.id}">${x.available?'Book tickets':'Join waitlist'}</a><a class="btn" href="/?room=${x.id}">3D preview ↗</a></div></article>`).join('')||'<article><h2>'+(events.length?'No matches':'No upcoming events')+'</h2><p>'+(events.length?'Try another category or search term.':'New events will appear here automatically.')+'</p></article>'
+ }
+ async function refresh(){
+  if(document.hidden||pending)return;
+  pending=true;
+  try{
+   const r=await fetch('/api/events');if(!r.ok)throw Error();
+   const fresh=await r.json();
+   if(!events.length||JSON.stringify(events)!==JSON.stringify(fresh)){
+    events=fresh;const value=filter.value;
+    filter.replaceChildren(new Option('All categories',''),...[...new Set(events.map(x=>x.category))].map(x=>new Option(x,x)));
+    if(events.some(x=>x.category===value))filter.value=value;
+   }
+   draw()
+  }catch{$('#summary').textContent='Update failed. Tap Refresh.'}finally{pending=false}
+ }
+ query.oninput=filter.onchange=draw;
+ $('[data-a=refreshEvents]').onclick=refresh;refresh();setInterval(refresh,12000);document.addEventListener('visibilitychange',refresh)
 }
+
+
 async function ownerRequest(path,body={}){
  const r=await fetch('/api/admin/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-SS-Admin':'1'},body:JSON.stringify(body)});
  if(r.status===401){location.reload();throw Error('Session expired')}
@@ -80,16 +105,43 @@ async function websiteOrders(cancel){
 }
 
 
+function venuePicker(list,group,f){
+ const button=$('#venueButton');
+ const drawing=s=>`<svg aria-hidden="true" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><g transform="rotate(-14 28 28)"><ellipse cx="28" cy="22" rx="21" ry="10"/><ellipse cx="28" cy="22" rx="14" ry="6"/><path d="M7 22l4 13c4 11 30 11 34 0l4-13M10 29c5 11 32 11 36 0M15 31l2 8m22-8-2 8M28 33v9"/>${s.sport==='football'?'<path d="M12 18q15-27 32 0"/>':'<path d="M21 23l12-2"/>'}</g></svg>`;
+ const row=s=>`<span class="arenaIcon ${s.sport==='football'?'blue':''}">${drawing(s)}</span><span class="arenaText"><strong>${esc(s.name)}</strong><small>${esc(s.city)} · ${esc(s.country)} · ${s.cap.toLocaleString('en-IN')} seats</small><em>${esc(group(s))}</em></span>`;
+ function choose(s){f.stadium.value=s.id;f.category.value=group(s);button.innerHTML=row(s)+'<span aria-hidden="true">⌄</span>'}
+ choose(list[0]);
+ button.onclick=()=>{
+  let category='';
+  pop(`<div class="arenaHeader"><b>EVENT VENUE</b><h2>Choose a stadium</h2></div><input type="search" id="arenaQuery" aria-label="Find a stadium" placeholder="Search stadium, city or country"><div id="arenaTabs"></div><small id="arenaCount" role="status"></small><div id="arenaList"></div>`);
+  const query=$('#arenaQuery'),results=$('#arenaList'),tabs=$('#arenaTabs');
+  const draw=()=>{
+   const text=query.value.trim().toLowerCase();
+   const options=list.filter(s=>(!category||group(s)===category)&&[s.name,s.city,s.country,group(s)].join(' ').toLowerCase().includes(text));
+   $('#arenaCount').textContent=options.length+' venue'+(options.length===1?'':'s');
+   results.innerHTML=options.map(s=>`<button type="button" data-stadium="${esc(s.id)}" aria-pressed="${s.id===f.stadium.value}">${row(s)}<span class="arenaMark">${s.id===f.stadium.value?'✓':'›'}</span></button>`).join('')||'<p>No matches. Try a city or clear your search.</p>';
+   results.scrollTop=0
+  };
+  for(const value of ['',...new Set(list.map(group))]){
+   const tab=document.createElement('button');tab.type='button';tab.textContent=value||'All venues';
+   tab.setAttribute('aria-pressed',String(!value));
+   tab.onclick=()=>{category=value;for(const other of tabs.children)other.setAttribute('aria-pressed',String(other===tab));draw()};tabs.append(tab)
+  }
+  results.onclick=ev=>{const item=ev.target.closest('[data-stadium]');if(!item)return;choose(list.find(s=>s.id===item.dataset.stadium));$('dialog').close();button.focus()};
+  query.oninput=draw;draw();
+  if(matchMedia('(pointer:fine)').matches)query.focus()
+ }
+}
+
+
 async function home(){
  if(!studio)return fanHome();
  const owned=await api('owned');
- $('#stage').innerHTML='<small>SEATSPHERE / ADMIN</small><h1>Event management</h1><p>Create a private practice event. Share the fan link with a judge and open the gate scanner on another phone.</p><a href="/">Explore all stadiums ↗</a>';
+ $('#stage').innerHTML='<small>SEATSPHERE / ADMIN</small><h1>Event management</h1><p>New events appear on the public homepage automatically. Enter times in IST.</p><a href="/">Explore all stadiums ↗</a>';
  const list=await(await fetch('/api/stadiums')).json();const group=x=>categories().find(r=>r[0].toLowerCase()===x.name.toLowerCase())?.[1]||x.sport;
- $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create',select('filter','Stadium category',[['','All categories'],...[...new Set(list.map(group))].map(x=>[x,x])])+select('stadium','Venue',[])+input('category','Event category','','text','required maxlength=60')+details(),'Create & open dashboard')}</article><article><h2>All events</h2><p>Open an event to manage tickets, revenue and attendance. Practice events expire after seven days.</p>${Object.entries(owned).map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}<hr><b>Live demo checklist</b><ol><li>Set prices and share the fan link.</li><li>Find seats or open the 3D bowl.</li><li>Confirm a test payment and open the PDF.</li><li>Scan twice to demonstrate duplicate protection.</li></ol></article></div>`
+ $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create','<span style="color:var(--dim);font-size:14px">VENUE</span><input type="hidden" name="stadium"><button type="button" aria-haspopup="dialog" id="venueButton"></button>'+input('category','Event category','','text','required maxlength=60')+details(),'Create & publish')}</article><article><h2>All events</h2><p>Open an event to manage tickets, revenue and attendance. Published events close at start time. New events stay on file for seven days after the event.</p>${Object.entries(owned).map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}<hr><b>Live demo checklist</b><ol><li>Set prices and check the public listing.</li><li>Find seats or open the 3D bowl.</li><li>Confirm a test payment and open the PDF.</li><li>Scan twice to demonstrate duplicate protection.</li></ol></article></div>`
  const f=$('form').elements;
- f.stadium.onchange=()=>f.category.value=group(list.find(x=>x.id===f.stadium.value));
- f.filter.onchange=()=>{f.stadium.replaceChildren(...list.filter(x=>!f.filter.value||group(x)===f.filter.value).map(x=>new Option(x.name+' · '+x.city,x.id)));f.stadium.onchange()};
- f.filter.onchange();const orders=document.createElement('article');orders.id='orders';orders.style.marginTop='16px';$('#panel').append(orders);websiteOrders().catch(err=>note(err.message))
+ venuePicker(list,group,f);const orders=document.createElement('article');orders.id='orders';orders.style.marginTop='16px';$('#panel').append(orders);websiteOrders().catch(err=>note(err.message))
 }
 const busy=()=>new Set([...e.held,...e.blocked,...e.sold]);
 function map(){
@@ -135,7 +187,7 @@ function stats(){
  const a=e.records.filter(t=>!t.cancelled),sum=x=>x.reduce((s,t)=>s+t.price,0),cap=6080-e.blocked.length;
  return `<div class="metrics">`+[['Net demo sales',rs(sum(a))],['Tickets sold',a.length],['Checked in',a.filter(t=>t.entry).length],['Occupancy',(100*a.length/Math.max(1,cap)).toFixed(2)+'%'],['Available',cap-a.length-e.held.length],['Held',e.held.length],['VIP',a.filter(t=>t.i>=40).length],['Refunds',rs(sum(e.records.filter(t=>t.cancelled)))]].map(([k,v])=>`<article><small>${k}</small><strong>${v}</strong></article>`).join('')+`</div><div class="cols"><article><h2>Sales by tier</h2><p>${cap} demo seats · ${e.queue} waiting · ${e.records.length-a.length} cancelled</p>${['Lower','Upper','VIP'].map((k,i)=>{const v=sum(a.filter(t=>Math.floor(t.i/20)===i));return `<div class="row spread">${k} <b>${rs(v)}</b></div><div class="bar" style="width:${100*v/Math.max(1,sum(a))}%"></div>`}).join('')}<hr>${[1,7,30].map(n=>`<div>Last ${n} days · ${rs(sum(a.filter(t=>e.now-t.at<n*86400000)))}</div>`).join('')}</article><article><h2>Gate activity</h2>${[1,2,3,4].map(g=>`<p>Gate ${g} · ${a.filter(t=>gate(t.i)===g&&t.entry).length} entered · ${a.filter(t=>gate(t.i)===g&&t.entry>e.now-60000).length} in last minute</p>`).join('')}${btn('csv','Excel CSV')} ${btn('print','Print / PDF')}</article></div><article><h2>Attendee register</h2>${e.records.slice().reverse().map(t=>`<div class="row spread"><div>${esc(t.name)} · ${label(t.seat)} · ${rs(t.price)}<small>${t.order} · ${t.verified?'Simulated ID check':'No ID check'} · ${t.cancelled?'Refunded':t.entry?'Entered':'Confirmed'}</small></div>${!t.entry&&!t.cancelled?btn('cancel','Refund',t.id):''}</div>`).join('')||'Awaiting first booking'}</article><article><h2>Activity log</h2>${e.log.map(l=>`<small>${new Date(l.at).toLocaleTimeString()} · ${esc(l.msg)}</small>`).join('')}</article>`
 }
-function settings(){return `<div class="cols"><article><h2>Event controls</h2>${form('edit',details(e)+input('notice','Public announcement',e.notice,'text','maxlength=120'),'Update event')}<small>Only announcements can change during active reservations.</small><hr>${btn('gateKey','Revoke gate link')} ${btn('delete','Delete event')}</article><article><h2>Price editor</h2>${form('price',stand()+input('row','Row · 0 for entire stand',0,'number','required min=0 max=10')+input('price','Price in ₹',1500,'number','required min=0 max=100000'),'Apply price')}<small>Existing holds retain the original price.</small><hr><h2>Block or reopen</h2>${form('block',stand()+`<div class="fields">${input('row','Row',1,'number')}${input('seat','Seat',1,'number')}</div>`,'Toggle availability')}${e.blocked.map(label).join(', ')}</article></div>`}
+function settings(){return `<div class="cols"><article><h2>Event controls</h2><div class="row"><b>${e.published?'Public listing':'Unlisted'}</b>${btn('publish',e.published?'Unlist event':'Publish to homepage')}</div><small>Unlisting keeps direct links working. Past events are hidden automatically.</small><hr>${form('edit',details(e)+input('notice','Public announcement',e.notice,'text','maxlength=120'),'Update event')}<small>Only announcements can change during active reservations.</small><hr>${btn('gateKey','Revoke gate link')} ${btn('delete','Delete event')}</article><article><h2>Price editor</h2>${form('price',stand()+input('row','Row · 0 for entire stand',0,'number','required min=0 max=10')+input('price','Price in ₹',1500,'number','required min=0 max=100000'),'Apply price')}<small>Existing holds retain the original price.</small><hr><h2>Block or reopen</h2>${form('block',stand()+`<div class="fields">${input('row','Row',1,'number')}${input('seat','Seat',1,'number')}</div>`,'Toggle availability')}${e.blocked.map(label).join(', ')}</article></div>`}
 function scanner(){return `<article><h2>Gate scanner</h2>${form('scan',select('gate','Current gate',[1,2,3,4].map(g=>[g,'Gate '+g]))+input('code','Scan or paste ticket code'),'Check in')}${btn('camera','Use camera')}<div id="result" role="status"></div><video hidden playsinline muted></video></article>`}
 async function scan(code){
  const r=await api('scan',{code,gate:+$('select').value});$('#result').innerHTML=`<hr><h2 class="${r.ok?'good':'bad'}">${esc(r.status)}</h2>`;$('[name=code]').value=''
@@ -184,6 +236,7 @@ async function mail(order){await api('mail',{order});note('Email accepted by pro
 async function action(a,v){
  if(a==='reloadOrders')return websiteOrders();
  if(a==='cancelOrder'&&confirm('Cancel the entire simulated booking and release its seats?'))return websiteOrders(v);
+ if(a==='publish'){await change('publish',{visible:!e.published});note(e.published?'Published':'Removed from homepage')}
  if(a==='refreshSheet'){await sync();render()}
  if(a==='copyScript')await copyScript();
  if(a==='sheetOff'&&confirm('Revoke this connection? Existing sheet records will remain.'))await change(a);
@@ -216,7 +269,7 @@ async function action(a,v){
 async function send(f){
  const data=new FormData(f),d=Object.fromEntries(data),a=f.dataset.form;
  if(a==='sheetLink'||a==='category'){await change(a,d);if(a==='sheetLink')localStorage.ssSheetUrl=d.url;return}
- if(a==='create'){const r=await api(a,d);location.href='?id='+r.id+'&tab=Dashboard';return}
+ if(a==='create'){d.time=d.time.slice(0,5);const r=await api(a,d);location.href='?id='+r.id+'&tab=Dashboard';return}
  if(a==='recommend')return recommend(d);
  if(a==='manual')return hold(data.getAll('seat'));
  if(a==='buy'){const r=await change(a,{...d,names:data.getAll('guest'),order},'Inbox');if(d.mail)await mail(r.order);else note('Confirmed · PDF ready in your ticket inbox');return}

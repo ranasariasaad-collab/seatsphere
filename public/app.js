@@ -1,4 +1,4 @@
-const room=new URLSearchParams(location.search).get('room');let show;async function demoView(){const r=await fetch('/api/demo',{method:'POST',headers:{'Content-Type':'application/json','x-demo-key':localStorage.getItem('ssDevice')},body:JSON.stringify({action:'view',id:room})});show=await r.json();if(!r.ok)throw Error(show.error);return show}
+const room=new URLSearchParams(location.search).get('room');let show;if(room&&!localStorage.ssDevice)localStorage.ssDevice=crypto.randomUUID().replaceAll('-','');async function demoView(){const r=await fetch('/api/demo',{method:'POST',headers:{'Content-Type':'application/json','x-demo-key':localStorage.getItem('ssDevice')},body:JSON.stringify({action:'view',id:room})});show=await r.json();if(!r.ok)throw Error(show.error);return show}
 const icons={
  search:'M17 17l5 5M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0',
  calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h2',
