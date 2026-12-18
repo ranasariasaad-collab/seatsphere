@@ -1,0 +1,153 @@
+'use strict';
+const crypto=require('crypto'),QR=require('qrcode'),PDF=require('pdfkit');
+const id=()=>crypto.randomBytes(16).toString('hex');
+const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
+const check=(v,msg='Invalid request')=>{if(!v)throw Object.assign(Error(msg),{demo:true})};
+const clean=(v,max=55)=>{check(typeof v==='string'&&v.trim()&&v.length<=max&&!/[\x00-\x1f]/.test(v),'Check text fields');return v.trim()};
+const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
+const gate=i=>1+Math.floor(i%20/5);
+function ticketsPDF(e,items){
+ return new Promise((resolve,reject)=>{
+ const doc=new PDF({size:'A5',margin:30}),data=[];
+ doc.on('data',d=>data.push(d)).on('end',()=>resolve(Buffer.concat(data))).on('error',reject);
+ (async()=>{for(const [i,t] of items.entries()){
+ if(i)doc.addPage();
+ doc.rect(0,0,420,100).fill('#091e30').fillColor('#65f5cd').font('Helvetica-Bold').fontSize(12).text('SEATSPHERE     /     DEMO PASS',28,24);
+ doc.fillColor('white').fontSize(16).text(e.title,28,49,{width:365,height:45});
+ doc.fillColor('#102838').fontSize(13).text(e.venue,28,120).font('Helvetica').text(e.date+'   '+e.time+' IST     /     Gate '+gate(t.i),28,160);
+ doc.font('Helvetica-Bold').fontSize(16).text('Stand '+t.no+'     Row '+(t.r+1)+'     Seat '+(t.c+1),28,194);
+ doc.fontSize(11).text(t.name+'   |   INR '+t.price+'   |   '+t.method,28,226);
+ doc.image(await QR.toBuffer(t.code,{width:480}),108,252,{width:204});
+ doc.font('Courier').text(t.code,28,470,{align:'center',width:364});
+ doc.font('Helvetica').text(t.extra+'    /    Order '+t.order,28,499);
+ doc.text('Simulation only. No real entry or payment.',28,535);
+ }doc.end()})().catch(reject)
+ })
+}
+module.exports=({app,Q,find,sections,dims,okDate,jwt,SECRET})=>{
+ app.get('/scanner.js',(_,s)=>s.sendFile(require.resolve('jsqr')));
+ const limits=new Map();
+ setInterval(()=>limits.clear(),60000).unref();
+ app.post('/api/demo',async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ try{
+ const b=req.body||{},a=b.action,key=req.get('x-demo-key')||'';
+ check(/^[a-f0-9]{32}$/.test(key),'Open the demo again');
+ const actor=hash(key),ip=req.ip+':'+a;
+ check(['create','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR'].includes(a));
+ const count=(limits.get(ip)||0)+1;limits.set(ip,count);
+ check(count<=({create:8,mail:4,pdf:30,scan:60,view:500}[a]||100),'Try again in one minute');
+ const settings=()=>{check(okDate(b.date)&&new Date(b.date).toISOString().slice(0,10)===b.date&&/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time),'Choose a valid future date and time');
+ return {title:clean(b.title),date:b.date,time:b.time,notice:b.notice?clean(b.notice,120):'',age:!!b.age}};
+ if(a==='create'){
+ const st=find(b.stadium);check(st);
+ const e={...settings(),id:id(),admin:actor,gate:id(),stadium:st.id,venue:st.name,created:Date.now(),prices:{},blocked:[],holds:[],tickets:[],log:[],wait:[],alerts:[]};
+ await Q('INSERT INTO judge_events(id,rev,data,expires) VALUES(?,0,?,?)',[e.id,JSON.stringify(e),Date.now()+7*86400000]);
+ return res.json({id:e.id})
+ }
+ check(typeof b.id==='string'&&/^[a-f0-9]{32}$/.test(b.id));
+ for(let retry=0;retry<8;retry++){
+ const now=Date.now(),[row]=await Q('SELECT * FROM judge_events WHERE id=? AND expires>?',[b.id,now]);
+ check(row,'Event expired or unavailable');
+ const e=JSON.parse(row.data),admin=actor===e.admin,staff=admin||key===e.gate;
+ const stands=sections(find(e.stadium));
+ for(const s of stands){s.rowPrices=s.rowPrices.map((p,r)=>e.prices[s.i+'-'+r]??p);s.price=Math.min(...s.rowPrices)}
+ e.holds=e.holds.filter(h=>h.until>now);
+ const active=e.tickets.filter(t=>!t.cancelled),sold=active.map(t=>t.seat),held=e.holds.flatMap(h=>h.seats);
+ const busy=[...sold,...held,...e.blocked];
+ const own=e.holds.find(h=>h.owner===actor);
+ const ticket=e.tickets.find(t=>t.id===b.ticket);
+ const validSeat=k=>{check(typeof k==='string'&&/^(0|[1-9]\d?)-(0|[1-9])-(0|[1-9]\d?)$/.test(k));const [i,r,c]=k.split('-').map(Number);check(i<60&&r<dims(i)[0]&&c<dims(i)[1]);return {i,r,c}};
+ const audit=msg=>{e.log.unshift({at:now,msg});e.log.length=Math.min(100,e.log.length)};
+ const mine=e.tickets.filter(t=>t.owner===actor);
+ const mailReady=!!(process.env.RESEND_API_KEY&&process.env.DEMO_FROM);
+ let out={};
+ if(a==='view'){
+ const {title,date,time,venue,stadium,notice,age}=e;
+ const summary={title,date,time,venue,stadium,notice,age,admin,staff,sold,held,blocked:e.blocked,stands,own,mine,now,mailReady,expires:+row.expires,waiting:e.wait.find(w=>w.owner===actor),alert:e.alerts.includes(actor)};
+ if(admin)Object.assign(summary,{gateKey:e.gate,records:e.tickets.map(({code,owner,invite,...t})=>t),log:e.log,queue:e.wait.length});
+ return res.json(summary)
+ }
+ if(a==='linkQR'){
+ check(b.kind==='fan'||admin&&b.kind==='gate');
+ const link=process.env.BASE_URL||'http://localhost:'+(process.env.PORT||3000);
+ return res.json({image:await QR.toDataURL(link.replace(/\/$/,'')+'/demo.html?id='+e.id+(b.kind==='gate'?'&gate=1#gate='+e.gate:''),{width:340})})
+ }
+ if(a==='gateKey'){check(admin);e.gate=id();audit('Gate link rotated')}
+ if(a==='delete'){check(admin);await Q('DELETE FROM judge_events WHERE id=?',[b.id]);return res.json({})}
+ if(a==='edit'){check(admin);const next=settings();check(!active.length&&!e.holds.length||next.date===e.date&&next.time===e.time&&next.age===e.age&&next.title===e.title,'Only announcements can change after reservations begin');Object.assign(e,next);audit('Event updated')}
+ if(a==='block'){check(admin);validSeat(b.seat);check(!sold.includes(b.seat)&&!held.includes(b.seat),'Already reserved');e.blocked=e.blocked.includes(b.seat)?e.blocked.filter(k=>k!==b.seat):e.blocked.concat(b.seat);audit('Seat availability updated '+b.seat)}
+ if(a==='price'){check(admin&&integer(b.price,0,100000)&&integer(b.i,0,59)&&integer(b.r,-1,dims(b.i)[0]-1));for(let r=0;r<dims(b.i)[0];r++)if(b.r===-1||b.r===r)e.prices[b.i+'-'+r]=b.price;audit('Stand '+stands[b.i].no+' price INR '+b.price)}
+ if(a==='wait'){check(integer(b.i,0,59));e.wait=e.wait.filter(w=>w.owner!==actor);e.alerts=e.alerts.filter(x=>x!==actor);if(!b.leave)e.wait.push({owner:actor,i:b.i})}
+ if(a==='hold')check(!e.holds.some(h=>h.owner===actor&&h.order===b.order),'Existing hold');
+ if(a==='release'||a==='hold')e.holds=e.holds.filter(h=>h.owner!==actor);
+ if(a==='hold'){
+ const seats=b.seats;
+ check(Array.isArray(seats)&&seats.length>=1&&seats.length<=8&&new Set(seats).size===seats.length,'Select 1 to 8 seats');
+ check(mine.filter(t=>!t.cancelled).length+seats.length<=8,'Eight active tickets per browser per event');
+ check(e.holds.length<100&&e.tickets.length<1000,'Demo limit reached');
+ const prices=seats.map(k=>{const {i,r}=validSeat(k);check(!busy.includes(k)||own?.seats.includes(k),'Seat just reserved. Choose another.');return stands[i].rowPrices[r]});
+ out={seats,prices,owner:actor,until:now+300000,order:id().slice(0,12)};e.holds.push(out)
+ }
+ if(a==='buy'){
+ const old=mine.filter(t=>t.order===b.order);
+ if(old.length)return res.json({order:b.order});
+ check(own&&own.order===b.order,'Hold expired. Choose seats again.');
+ check(Array.isArray(b.names)&&b.names.length===own.seats.length);
+ check(['UPI','Card','Bank','Split'].includes(b.method));
+ check(!e.age||b.verified,'Complete demo age check');
+ check(!b.comp||admin);
+ const extras=(b.food?150:0)+(b.park?100:0);
+ const extra=[b.food?'Snack box':'',b.park?'Parking':''].filter(Boolean).join(' + ')||'Admission';
+ own.seats.forEach((seat,j)=>{
+ const {i,r,c}=validSeat(seat),name=clean(b.names[j],30);
+ check(!/\d/.test(name),'Use fictional names only. Never enter ID numbers.');
+ e.tickets.push({id:id(),order:own.order,owner:actor,seat,i,r,c,no:stands[i].no,name,price:b.comp?0:own.prices[j]+(j?0:extras),extra:j?'Admission':extra,method:b.comp?'Guest':b.method,verified:!!b.verified,code:e.id.slice(0,8)+'-'+id(),at:now})
+ });
+ e.holds=e.holds.filter(h=>h!==own);audit('Confirmed '+own.order+' • '+own.seats.length+' seats');out={order:own.order}
+ }
+ if(a==='cancel'||a==='transfer'){
+ check(ticket&&(ticket.owner===actor||admin)&&!ticket.cancelled&&!ticket.entry,'Invalid or used pass');
+ if(a==='cancel'){ticket.cancelled=now;delete ticket.invite;audit('Refunded INR '+ticket.price+' • '+ticket.order)}
+ else{check(ticket.owner===actor);ticket.invite=id();out={invite:ticket.invite};audit('Transfer requested')}
+ }
+ if(a==='claim'){
+ const t=active.find(x=>x.invite&&x.invite===b.invite);
+ check(t&&!t.entry&&t.owner!==actor&&!e.age&&mine.filter(x=>!x.cancelled).length+(own?.seats.length||0)<8,'Invalid transfer or restricted event');
+ t.owner=actor;t.name=clean(b.name,30);check(!/\d/.test(t.name));t.verified=false;delete t.invite;t.code=e.id.slice(0,8)+'-'+id();audit('Transfer completed • previous code revoked')
+ }
+ if(a==='scan'){
+ check(staff&&integer(b.gate,1,4),'Gate access required');
+ const code=clean(b.code,100),t=e.tickets.find(x=>x.code===code);
+ if(!t||t.cancelled)return res.json({status:/^[a-f0-9]{8}-[a-f0-9]{32}$/.test(code)&&!code.startsWith(e.id.slice(0,8))?'Wrong event':'Invalid or cancelled',ok:false});
+ if(t.entry){out={status:'Duplicate entry',ok:false};audit('Duplicate scan • '+t.order)}
+ else if(gate(t.i)!==b.gate)return res.json({status:'Go to gate '+gate(t.i),ok:false});
+ else{t.entry=now;out={status:'Entry allowed • '+t.no+' / R'+(t.r+1)+' / S'+(t.c+1),ok:true};audit('Checked in • '+t.order)}
+ }
+ if(a==='pdf'||a==='mail'||a==='qr'){
+ const items=mine.filter(t=>!t.cancelled&&t.order===b.order);
+ check(items.length,'No active tickets');
+ if(a==='qr'){check(items.includes(ticket));return res.json({image:await QR.toDataURL(ticket.code,{width:320})})}
+ const pdf=await ticketsPDF(e,items);
+ if(a==='pdf')return res.type('pdf').send(pdf);
+ check(mailReady,'Demo inbox only');
+ let user;try{user=jwt.verify((req.headers.authorization||'').slice(7),SECRET)}catch{}
+ check(user?.id,'Sign in with Google first');
+ const [contact]=await Q('SELECT users.email FROM users JOIN google_accounts ON users.id=google_accounts.uid WHERE users.id=?',[user.id]);
+ check(contact?.email,'A linked Google account is required');
+ const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.DEMO_FROM,to:[contact.email],subject:'SeatSphere demo ticket',text:'Your simulated booking is attached. No real admission or payment.',attachments:[{filename:'SeatSphere.pdf',content:pdf.toString('base64')}]})});
+ check(sent.ok,'Email unavailable. Download the PDF.');return res.json({sent:true})
+ }
+ for(const w of [...e.wait]){
+ const after=[...e.blocked,...e.holds.flatMap(h=>h.seats),...e.tickets.filter(t=>!t.cancelled).map(t=>t.seat)];
+ if(busy.some(k=>k.startsWith(w.i+'-')&&!after.includes(k))){e.alerts.push(w.owner);e.wait=e.wait.filter(x=>x!==w)}
+ }
+ // Optimistic compare-and-swap serializes holds, sales and check-ins across processes.
+ const saved=await Q('UPDATE judge_events SET data=?,rev=rev+1 WHERE id=? AND rev=? RETURNING rev',[JSON.stringify(e),b.id,row.rev]);
+ if(saved.length)return res.json(out)
+ }
+ res.status(409).json({error:'Event busy. Retry.'})
+ }catch(err){if(!err.demo)console.error(err.message);res.status(err.demo?400:500).json({error:err.demo?err.message:'Could not complete action'})}
+ });
+};
+

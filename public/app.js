@@ -1,3 +1,4 @@
+const room=new URLSearchParams(location.search).get('room');let show;async function demoView(){const r=await fetch('/api/demo',{method:'POST',headers:{'Content-Type':'application/json','x-demo-key':localStorage.getItem('ssDevice')},body:JSON.stringify({action:'view',id:room})});show=await r.json();if(!r.ok)throw Error(show.error);return show}
 const icons={
  search:'M17 17l5 5M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0',
  calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h2',
@@ -56,10 +57,10 @@ async function pickStadium(st,date=S.date){
  const id=++venueSeq;seatRequest++;$('#loading').hidden=false;
  try{
  const sameVenue=S.st===st&&!!G?.userData.studio;
- const ev=await api('/event/'+st.id+'/'+date);if(id!==venueSeq)return;
+ const ev=room?{sections:show.stands}:await api('/event/'+st.id+'/'+date);if(id!==venueSeq)return;
  S.st=st;S.date=date;S.ev=ev;S.sec=null;S.sel.clear();S.mode='orbit';seatPanel.hidden=true;tw=null;exterior=false;
  if(!sameVenue)build(st);cam.fov=45;cam.updateProjectionMatrix();info();setLight(night);resetOrbit(true);
- document.title=st.name+' · SeatSphere';history.replaceState(null,'','?s='+st.id);
+ document.title=st.name+' · SeatSphere';if(!room)history.replaceState(null,'','?s='+st.id);
  }catch(e){if(id===venueSeq){$('#dt').value=S.date;toast(e.message);console.error(e)}}
  finally{if(id===venueSeq)$('#loading').hidden=true}
 }
@@ -91,14 +92,14 @@ function showSections(filter){
  mod('Choose a stand','<p class="muted">'+esc(S.st.name)+' · '+shortDate(S.date)+'</p><div class="tabs">'+['All','Upper','Lower','VIP'].map((t,i)=>'<button data-filter="'+[-1,1,0,2][i]+'" aria-pressed="'+(filter===[-1,1,0,2][i])+'">'+t+'</button>').join('')+'</div><div id="stands">'+S.ev.sections.filter(s=>filter<0||s.t===filter).sort((x,y)=>x.price-y.price||x.no-y.no).map(s=>'<button class="row '+(s.t===2?'gold':'')+'" data-i="'+s.i+'"><strong>'+s.no+'</strong><span>'+esc(s.name)+'<small>'+dimOf(s.i)[0]+' rows</small></span><b>'+money(s.price)+'<small>onwards</small></b>'+icon('right')+'</button>').join('')+'</div>','sections');
  mc.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-filter'))return showSections(+b.dataset.filter);if(b.hasAttribute('data-i')){dismiss();selectSec(+b.dataset.i)}}
 }
-async function selectSec(i){
+async function selectSec(i,target){
  if(!S.ev||S.mode!=='orbit'||!$('#loading').hidden)return;
  const token=++seatRequest;
- const [rows,cols]=dimOf(i),r=rows>>1,c=cols>>1;
+ const [rows,cols]=dimOf(i),r=target?.r??rows>>1,c=target?.c??cols>>1;
  const stand=S.ev.sections[i];
  hov=null;S.sec=i;S.mode='seat';S.sel.clear();S.taken=new Set();
  previewOnly=false;exterior=false;
- const request=api('/event/'+S.st.id+'/'+S.date+'/'+i);
+ const request=room?demoView().then(o=>({taken:[...o.held,...o.sold,...o.blocked].filter(x=>x.startsWith(i+'-')).map(x=>x.split('-').slice(1).join('-'))})):api('/event/'+S.st.id+'/'+S.date+'/'+i);
  document.body.classList.add('inside','panorama','approaching','checking');
  $('#sectionNumber').textContent=stand.no;
  $('#standName').textContent=stand.name;
@@ -120,7 +121,7 @@ async function selectSec(i){
   let row=r,col=c,best=Infinity;
   for(let a=0;a<rows;a++)for(let b=0;b<cols;b++){
    const score=(a-r)**2*4+(b-c)**2;
-   if(score<best&&!S.taken.has(a+'-'+b)){best=score;row=a;col=b}
+   if(!(room&&target&&show.mine.some(x=>x.seat===[i,r,c].join('-')&&!x.cancelled))&&score<best&&!S.taken.has(a+'-'+b)){best=score;row=a;col=b}
   }
   if(row!==r||col!==c){
    if(tw?.route){
@@ -334,7 +335,7 @@ function authForm(mode,done,mobile=false,phone='',hint=''){
  }catch(e){er.textContent=e.message}finally{go.disabled=false}
  }
 }
-function checkout(){if(!S.user)authForm('login',pay);else pay()}
+function checkout(){if(room){location.href='/demo.html?id='+encodeURIComponent(room)+'&seats='+[...S.sel].map(k=>S.sec+'-'+k).join(',');return}if(!S.user)authForm('login',pay);else pay()}
 function pay(){
  const s=S.ev.sections[S.sec],ids=[...S.sel],sum=total();
  mod('Review tickets','<div class="pass"><div class="sport">'+esc(S.st.sport)+' · '+shortDate(S.date)+'</div><h3>'+esc(S.st.name)+'</h3><small>'+s.no+' · '+esc(s.name)+'</small><hr>'+selected().map(x=>'<div class="spread"><span>Row '+(x.r+1)+' · Seat '+(x.c+1)+'</span><b>'+money(x.price)+'</b></div>').join('')+'<hr><div class="spread"><b>Total</b><strong>'+money(sum)+'</strong></div></div><label>Demo payment method<select id="pm"><option value="upi">UPI</option><option value="card">Credit / debit card</option><option value="netbanking">Net banking</option><option value="wallet">Wallet</option></select></label><p class="help">Simulated booking. No money will be charged. This ticket does not grant entry to a real event.</p><p id="er" role="alert"></p><button id="pay" class="cta">Confirm booking · '+money(sum)+'</button>');
@@ -360,6 +361,48 @@ async function tickets(){
 }
 (async()=>{
  acct();me();
- try{S.list=await api('/stadiums');const q=new URLSearchParams(location.search).get('s');await pickStadium(S.list.find(x=>x.id===q)||S.list[0]);frame()}
+ try{S.list=await api('/stadiums');const q=new URLSearchParams(location.search).get('s');if(room){
+ await demoView();const link=$('#studioLink');link.textContent='← Event';link.href='/demo.html?id='+encodeURIComponent(room);
+ $('.chooser').style.display='none';$('.brand').onclick=()=>location.href=link.href;
+ await pickStadium(S.list.find(s=>s.id===show.stadium),show.date);eventLayers();if(show.time>='18:00'&&!night)setLight(true);
+ const seat=new URLSearchParams(location.search).get('seat');if(seat&&/^(?:[0-9]|[1-5][0-9])-\d-\d{1,2}$/.test(seat)){const [i,r,c]=seat.split('-').map(Number);if(r<dimOf(i)[0]&&c<dimOf(i)[1])selectSec(i,{r,c})}
+ }else await pickStadium(S.list.find(x=>x.id===q)||S.list[0]);frame()}
  catch(e){$('#loading').hidden=true;toast(e.message);console.error(e)}
 })();
+
+// Optional event overlays. Instance the crowd once, outside camera animation.
+function eventLayers(){
+ const tools=document.createElement('div');
+ tools.id='eventLayers';
+ tools.innerHTML='<button id="heat">Demand</button><button id="crowd">Crowd</button><button id="sunClock">Sun</button>';
+ document.body.append(tools);
+ let heat=false,crowd,mode=0;
+ function tint(){
+  const used=[...show.sold,...show.held,...show.blocked];
+  for(const m of meshes){
+   const i=m.userData.i,s=S.ev.sections[i],n=used.filter(k=>k.startsWith(i+'-')).length;
+   m.userData.tint=heat?new THREE.Color().setHSL(.43*(1-Math.sqrt(n/(i>=40?24:140))),.95,.58):mode?(i<20&&Math.cos((s.p-5*mode)*Math.PI/10)>0?0xffad42:0x7dbeff):null
+  }
+  paint();previousView=''
+ }
+ $('#heat').onclick=async()=>{heat=!heat;mode=0;$('#heat').textContent=heat?'Demand ✓':'Demand';$('#sunClock').textContent='Sun';tint();if(heat){toast('Green = available • Red = full');try{await demoView();tint()}catch{}}};
+ $('#sunClock').onclick=()=>{heat=false;$('#heat').textContent='Demand';mode=(mode+1)%4;$('#sunClock').textContent=['Sun','10 am','1 pm','4 pm'][mode];if(mode){if(night)setLight(false);toast('Illustrative • Gold = exposed • Blue = shade')}tint()};
+ $('#crowd').onclick=()=>{
+ if(!crowd){
+ crowd=new THREE.Group();
+ const body=new THREE.InstancedMesh(new THREE.BoxGeometry(.46,.62,.37),new THREE.MeshLambertMaterial(),6080);
+ const head=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.18,0),new THREE.MeshLambertMaterial({color:0x9a674d}),6080);
+ const matrix=new THREE.Matrix4(),palette=[0xf4f0dc,0x448bc2,0xc56448,0xffcb48,0x182239].map(x=>new THREE.Color(x));
+ let k=0;
+ for(let i=0;i<60;i++){const [nr,nc]=dimOf(i);for(let r=0;r<nr;r++)for(let c=0;c<nc;c++){
+ const p=rowPoint(i,r,c,.72);
+ matrix.makeTranslation(p.x,p.y,p.z);body.setMatrixAt(k,matrix);body.setColorAt(k,palette[(k*17+r*i+Math.floor(k/7))%5]);
+ matrix.elements[13]+=.48;head.setMatrixAt(k++,matrix)
+ }}
+ crowd.add(body,head);G.add(crowd);G.userData.demoCrowd=crowd
+ }else crowd.visible=!crowd.visible;
+ $('#crowd').textContent=crowd.visible?'Crowd ✓':'Crowd';previousView=''
+ };
+ tint()
+}
+

@@ -595,7 +595,7 @@ function fit(){
  return O.scale*(exterior?Math.max(2.06,2.9/aspect):Math.max(innerHeight<560?3.54:3.01,2.97/aspect))
 }
 function paint(){
- for(const m of meshes){const i=m.userData.i;m.material.color.set(S.mode==='orbit'&&i===S.sec?0xffb045:i===hov?0x88ffdc:m.userData.i>=40?0xffedb8:0xffffff)}
+ for(const m of meshes){const i=m.userData.i;m.material.color.set(S.mode==='orbit'&&i===S.sec?0xffb045:i===hov?0x88ffdc:m.userData.tint||(m.userData.i>=40?0xffedb8:0xffffff))}
 }
 function setChairs(on){
  document.body.classList.remove('panorama');document.body.classList.toggle('inside',on);detailRows();G.userData.sky.visible=on;sc.fog.density=on?.00118:.00018;for(const [i,m] of far.entries())m.visible=on&&meshes[i].visible;
@@ -769,7 +769,7 @@ function fly(pos,lk,fov,dur){
 // Approach over the pitch, turn along the selected row, then settle at eye height.
 const easeWindow=(t,a,b)=>{const k=unit((t-a)/(b-a));return k*k*(3-2*k)};
 function flyToStand(i,r,c){
- const instant=reduceMotion();
+ const instant=reduceMotion();if(G.userData.demoCrowd)G.userData.demoCrowd.visible=false;
  focusSeat(i,r,c,instant?.01:1.78);
  if(instant){document.body.classList.remove('approaching');return}
  const seat=tw.p1,top=G.userData.top;
@@ -787,7 +787,14 @@ function flyToStand(i,r,c){
   color:0x65ffce,transparent:true,opacity:.48,side:DS,depthWrite:false,blending:THREE.AdditiveBlending
  }));
  mark.position.y=1.25;mark.renderOrder=4;G.add(mark);
- const path=new THREE.CubicBezierCurve3(tw.p0,high,aisle,seat);
+ let path=new THREE.CubicBezierCurve3(tw.p0,high,aisle,seat);
+ if(new URLSearchParams(location.search).has('walk')){
+ const gateAngle=(Math.floor(i%20/5)*5+2.5)*TAU/20;
+ const entry=P(gateAngle,steps[2][0]+35,top+16);
+ const landing=seat.clone().addScaledVector(inward,-10);landing.y+=9;
+ const approach=seat.clone().addScaledVector(inward,-2);approach.y+=2;
+ path=new THREE.CatmullRomCurve3([entry,landing,approach,seat]);tw.d=3200;tw.l0.copy(landing);
+ }
  // A side-on sightline keeps the horizon upright during the turn.
  const side=seat.clone().multiplyScalar(.73).addScaledVector(across,-36);
  side.y=seat.y+1;
@@ -803,7 +810,7 @@ function advanceFlight(f,now){
  f.p1.lerp(f.target,t===1?1:1-Math.exp(-dt/58));
  f.route.getPoint(u,cam.position);
  look.lerpVectors(f.l0,f.p1,easeWindow(t,0,.48));
- look.lerp(f.side,easeWindow(t,.48,.77));
+ look.lerp(f.side,easeWindow(t,.48,.77));if(f.route.isCatmullRomCurve3||f.route.type==="CatmullRomCurve3")look.lerpVectors(f.p1,f.l1,easeWindow(t,.1,.8));
  look.lerp(f.l1,easeWindow(t,.7,.99));
  cam.fov=THREE.MathUtils.lerp(f.f0,38,easeWindow(t,0,.43))+(f.f1-38)*easeWindow(t,.42,.98);
  cam.updateProjectionMatrix();

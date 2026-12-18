@@ -15,11 +15,11 @@
 <canvas id="c" aria-label="Interactive stadium. Drag to orbit and tap a stand to open its seats."></canvas>
 <div id="shade"></div>
 <header class="top">
- <div class="brand"><svg viewBox="0 0 46 42" fill="none" stroke="currentColor" stroke-width="3.7"><g transform="rotate(-18 23 21)"><ellipse cx="23" cy="14" rx="19" ry="7"/><path d="M4 15l3 13c2 9 30 9 32 0l3-13M6 22c1 9 32 9 34 0"/></g></svg>Seat<span>Sphere</span></div>
+ <div class="brand" style="cursor:pointer" tabindex="0" role="link" title="Open event studio" onclick="location.href='/demo.html'" onkeydown="if(event.key==='Enter')this.click()"><svg viewBox="0 0 46 42" fill="none" stroke="currentColor" stroke-width="3.7"><g transform="rotate(-18 23 21)"><ellipse cx="23" cy="14" rx="19" ry="7"/><path d="M4 15l3 13c2 9 30 9 32 0l3-13M6 22c1 9 32 9 34 0"/></g></svg>Seat<span>Sphere</span></div>
  <div class="chooser"><button id="pick"><i data-icon="search"></i><span>Change stadium</span><i data-icon="down"></i></button><label class="date"><i data-icon="calendar"></i><span id="day">Match date</span><input id="dt" type="date" aria-label="Match date"></label></div>
  <div id="acct"></div>
 </header>
-<div id="lightMode" aria-label="Lighting"><button id="dayMode" aria-label="Day"><i data-icon="sun"></i><span>Day</span></button><button id="nightMode" aria-label="Night"><i data-icon="moon"></i><span>Night</span></button></div><main class="orbit">
+<a id="studioLink" href="/demo.html" style="position:absolute;z-index:6;left:10px;top:48%;background:#82f6cf;color:#082032;padding:9px 13px;border-radius:18px;text-decoration:none;font:bold 13px Arial">Events ↗</a><style>.inside #studioLink,.inside #eventLayers{display:none}#eventLayers{position:absolute;top:calc(48% + 40px);left:10px;z-index:6;display:grid;gap:5px}#eventLayers button{font:bold 11px Arial;background:#0a1c2f;color:white;border:1px solid #486076;border-radius:15px;min-height:33px}@media(max-height:610px){#eventLayers{display:flex;top:65%}}</style><div id="lightMode" aria-label="Lighting"><button id="dayMode" aria-label="Day"><i data-icon="sun"></i><span>Day</span></button><button id="nightMode" aria-label="Night"><i data-icon="moon"></i><span>Night</span></button></div><main class="orbit">
  <section id="info" aria-live="polite"></section>
  <div id="rail">
  <button id="exterior" title="Exterior view" aria-label="Exterior view" aria-pressed="false"><i data-icon="building"></i><span>Exterior</span></button>
