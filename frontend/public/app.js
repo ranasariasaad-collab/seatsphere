@@ -89,9 +89,16 @@ $('#wide').onclick=()=>{
 $('#exitView').onclick=backAll;
 $('#list').onclick=()=>showSections(-1);
 document.querySelectorAll('[data-tier]').forEach(b=>b.onclick=()=>showSections(+b.dataset.tier));
+function standDiagram(filter){
+ const rings=[29,46.5,37.75];
+ return '<div class="standDiagram" role="group" aria-label="Section map"><strong>FIELD</strong>'+S.ev.sections.filter(s=>filter<0||s.t===filter).map(s=>{
+  const angle=(s.p+.5)*Math.PI/10-1.02+Math.PI/2,r=filter<0?rings[s.t]:39;
+  return '<button type="button" data-i="'+s.i+'" data-tier="'+s.t+'" title="'+esc(s.name)+' · '+money(s.price)+'" aria-label="'+['Lower ','Upper ','VIP '][s.t]+s.no+'" style="left:'+(50+r*Math.cos(angle))+'%;top:'+(50+r*Math.sin(angle))+'%">'+s.no+'</button>'
+ }).join('')+'</div>'
+}
 function showSections(filter){
  if(!S.ev)return;
- mod('Choose a stand','<p style="font-size:13px;line-height:1.8"><b style="color:#62f3cd">101–120 · Lower</b> — close to the field<br><b style="color:#94bdff">201–220 · Upper</b> — wider stadium view<br><b style="color:#ffda73">301–320 · VIP</b> — premium suites</p><p class="muted">'+esc(S.st.name)+' · '+shortDate(S.date)+'</p><div class="tabs">'+['All','Upper','Lower','VIP'].map((t,i)=>'<button data-filter="'+[-1,1,0,2][i]+'" aria-pressed="'+(filter===[-1,1,0,2][i])+'">'+t+'</button>').join('')+'</div><div id="stands">'+S.ev.sections.filter(s=>filter<0||s.t===filter).sort((x,y)=>x.price-y.price||x.no-y.no).map(s=>'<button class="row '+(s.t===2?'gold':'')+'" data-i="'+s.i+'"><strong>'+s.no+'</strong><span>'+esc(s.name)+'<small>'+dimOf(s.i)[0]+' rows</small></span><b>'+money(s.price)+'<small>onwards</small></b>'+icon('right')+'</button>').join('')+'</div>','sections');
+ mod('Choose a stand','<p style="font-size:13px;line-height:1.8"><b style="color:#62f3cd">101–120 · Lower</b> — close to the field<br><b style="color:#94bdff">201–220 · Upper</b> — wider stadium view<br><b style="color:#ffda73">301–320 · VIP</b> — premium suites</p><p class="muted">'+esc(S.st.name)+' · '+shortDate(S.date)+'</p><div class="tabs">'+['All','Upper','Lower','VIP'].map((t,i)=>'<button data-filter="'+[-1,1,0,2][i]+'" aria-pressed="'+(filter===[-1,1,0,2][i])+'">'+t+'</button>').join('')+'</div>'+standDiagram(filter)+'<div id="stands">'+S.ev.sections.filter(s=>filter<0||s.t===filter).sort((x,y)=>x.price-y.price||x.no-y.no).map(s=>'<button class="row '+(s.t===2?'gold':'')+'" data-i="'+s.i+'"><strong>'+s.no+'</strong><span>'+esc(s.name)+'<small>'+dimOf(s.i)[0]+' rows</small></span><b>'+money(s.price)+'<small>onwards</small></b>'+icon('right')+'</button>').join('')+'</div>','sections');
  mc.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-filter'))return showSections(+b.dataset.filter);if(b.hasAttribute('data-i')){dismiss();selectSec(+b.dataset.i)}}
 }
 async function selectSec(i,target){

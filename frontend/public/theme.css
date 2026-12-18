@@ -348,3 +348,15 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 /* Show the insertion caret only where text can be edited. */
 :root { caret-color: transparent; }
 :read-write { caret-color: auto; }
+
+#standPins .standLabel,.standDiagram button{box-sizing:border-box;width:32px;height:22px;min-height:0;min-width:0;padding:0;border-radius:6px;font:800 12px/1 Manrope,Arial,sans-serif;letter-spacing:0;color:var(--ink);background:#061526ee;border:1px solid var(--ink)}
+.standDiagram{position:relative;width:min(100%,410px);aspect-ratio:1;margin:10px auto;container-type:inline-size;background:radial-gradient(circle,#144b40 0 31%,#102237 32% 52%,#152a43 53% 67%,transparent 68%);flex:none}
+.standDiagram strong,.standDiagram button{position:absolute;transform:translate(-50%,-50%);top:50%;left:50%}
+.standDiagram strong{color:#a0efd7;letter-spacing:2px;font-size:12px}
+.standDiagram button{width:7.7%;height:6%;font-size:3cqw;--ink:#62f3cd;cursor:pointer}
+.standDiagram [data-tier="1"]{--ink:#94bdff}
+.standDiagram [data-tier="2"],#standPins [data-tier="2"]{--ink:#ffda73;background:#ffda73;color:#302000}
+#standPins .standLabel:is(:hover,:focus-visible),.standDiagram button:is(:hover,:focus-visible){background:white;color:#081521;outline:2px solid var(--ink);z-index:5}
+@media(max-width:759px){#standPins .standLabel{width:24px;height:18px;font-size:10px;border-radius:4px}}
+
+#pressPin:disabled{opacity:1;cursor:default} .standDiagram button{width:6.55%;height:5.15%;font-size:2.86cqw;border-radius:4px} .standDiagram:has(button:nth-child(22)) button{padding:0}
