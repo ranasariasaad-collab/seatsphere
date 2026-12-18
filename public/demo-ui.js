@@ -26,10 +26,36 @@ const pop=h=>{$('#sheet').innerHTML=h;$('dialog').showModal();$('dialog').scroll
 $('#close').onclick=()=>$('dialog').close();
 $('dialog').onclose=()=>{stream?.getTracks().forEach(t=>t.stop());stream=null};
 function details(x={}){return input('title','Match or concert',x.title||'India vs Australia','text','required maxlength="55"')+`<div class="fields">${input('date','Date',x.date||new Date(Date.now()+86400000).toISOString().slice(0,10),'date')}${input('time','Time · IST',x.time||'19:30','time')}</div>`+check('age','18+ event · demo age check',x.age)}
+const categories=()=>JSON.parse(localStorage.ssCategories||'[]');
+function sheets(){
+ const s=e.sheet;
+ return `<div class="cols"><article><h2>Google Sheets</h2><p>This event only · one row per ticket. Payments, check-ins, transfers and refunds update automatically while the event is active.</p>${s?`<b>${s.synced?'Last successful export '+new Date(s.synced).toLocaleString():'Waiting for Google authorization'}</b>
+ <div class="row"><a class="btn" href="${esc(s.url)}" target="_blank" rel="noreferrer">Open sheet ↗</a>${btn('refreshSheet','Refresh status')}</div>
+ <ol><li>Copy your private script below.</li><li>Open <a target="_blank" rel="noreferrer" href="https://script.google.com/home/projects/create"><b>Google Apps Script ↗</b></a> using an account with sheet edit access.</li><li>Replace the blank project code, save and run <b>connectSeatSphere</b>. Review and approve the requested access.</li><li>Refresh status here. Keep the script private.</li></ol>
+ <div class="row">${btn('copyScript','Copy private script','','primary')}${btn('sheetOff','Disconnect')}</div>`:form('sheetLink',input('url','Private Google Sheets URL',localStorage.ssSheetUrl||'','url'),'Prepare connection')}
+ <small>Sync runs about once a minute. Keep the sheet private. The generated tab is managed by SeatSphere. Edits to its ticket rows will be replaced. Disconnecting stops access and keeps previous exports.</small></article>
+ <article><h2>Stadium categories</h2><p>${esc(e.venue)} · ${esc(e.category)}</p>
+ ${form('category',input('value','Category for this event',e.category,'text','maxlength=60'),'Save category')}
+ <p>To import categories, add a tab named <b>Stadium Categories</b> with <b>Stadium</b> in A1 and <b>Category</b> in B1. Use exact stadium names. Matching rows override manual labels on sync.</p>
+ ${(s?.pairs||[]).map(([k,v])=>`<small>${esc(k)} · ${esc(v)}</small>`).join('')}
+ <hr><small>Use Dashboard to review and refund tickets. Booking and entry decisions stay in SeatSphere. No QR or gate keys are exported.</small></article></div>`
+}
+async function copyScript(){
+ const sheet=e.sheet.url.split('/d/')[1].split('/')[0];
+ const code=(await (await fetch('/seat-export.txt')).text()).replace('EVENT_PLACEHOLDER',id).replace('TOKEN_PLACEHOLDER',e.sheet.key).replace('SHEET_PLACEHOLDER',sheet).replace('ORIGIN_PLACEHOLDER',location.origin);
+ try{await navigator.clipboard.writeText(code);note('Private script copied. Keep it confidential.')}
+ catch{pop('<h2>Copy private script</h2><textarea readonly style="width:100%;height:300px"></textarea>');$('textarea').value=code;$('textarea').select()}
+}
+
+
 async function home(){
  $('#stage').innerHTML='<small>01 / EVENT STUDIO</small><h1>From seat to stadium.</h1><p>Create a private practice event. Share the fan link with a judge and open the gate scanner on another phone.</p><a href="/">Explore all stadiums ↗</a>';
- const list=await(await fetch('/api/stadiums')).json();
- $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create',select('stadium','Venue',list.map(x=>[x.id,x.name+' · '+x.city]))+details(),'Create & open dashboard')}</article><article><h2>On this device</h2><p>This browser holds your organizer access and tickets. Keep site data until the demo ends.</p>${Object.entries(saved()).reverse().map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}<hr><b>Live demo checklist</b><ol><li>Set prices and share the fan link.</li><li>Find seats or open the 3D bowl.</li><li>Confirm a test payment and open the PDF.</li><li>Scan twice to demonstrate duplicate protection.</li></ol></article></div>`
+ const list=await(await fetch('/api/stadiums')).json();const group=x=>categories().find(r=>r[0].toLowerCase()===x.name.toLowerCase())?.[1]||x.sport;
+ $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create',select('filter','Stadium category',[['','All categories'],...[...new Set(list.map(group))].map(x=>[x,x])])+select('stadium','Venue',[])+input('category','Event category','','text','required maxlength=60')+details(),'Create & open dashboard')}</article><article><h2>On this device</h2><p>This browser holds your organizer access and tickets. Keep site data until the demo ends.</p>${Object.entries(saved()).reverse().map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}<hr><b>Live demo checklist</b><ol><li>Set prices and share the fan link.</li><li>Find seats or open the 3D bowl.</li><li>Confirm a test payment and open the PDF.</li><li>Scan twice to demonstrate duplicate protection.</li></ol></article></div>`
+ const f=$('form').elements;
+ f.stadium.onchange=()=>f.category.value=group(list.find(x=>x.id===f.stadium.value));
+ f.filter.onchange=()=>{f.stadium.replaceChildren(...list.filter(x=>!f.filter.value||group(x)===f.filter.value).map(x=>new Option(x.name+' · '+x.city,x.id)));f.stadium.onchange()};
+ f.filter.onchange()
 }
 const busy=()=>new Set([...e.held,...e.blocked,...e.sold]);
 function map(){
@@ -106,15 +132,15 @@ function live(){
 }
 function render(){
  stop();
- const tabs=gateMode?['Gate']:['Book','Inbox',...(e.admin?['Dashboard','Manage','Gate']:[])];
+ const tabs=gateMode?['Gate']:['Book','Inbox',...(e.admin?['Dashboard','Manage','Sheets','Gate']:[])];
  if(!tabs.includes(tab)&&tab!=='Checkout')tab=tabs[0];
- $('#stage').innerHTML=`<small>${gateMode?'GATE STAFF':e.admin?'ORGANIZER':'FAN'} / DEMO EVENT</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${e.date} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Fan link')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
+ $('#stage').innerHTML=`<small>${gateMode?'GATE STAFF':e.admin?'ORGANIZER':'FAN'} / DEMO EVENT</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${esc(e.category)} · ${e.date} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Fan link')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
  $('nav').innerHTML=tabs.map(k=>btn('tab',tr(k),k,k===tab?'active':'')).join('');
- if(tab==='Checkout'&&e.own)checkout();else $('#panel').innerHTML=({Book:book,Inbox:inbox,Dashboard:()=>'<div id="stats"></div>',Gate:scanner,Manage:settings}[tab]||book)();
+ if(tab==='Checkout'&&e.own)checkout();else $('#panel').innerHTML=({Book:book,Inbox:inbox,Dashboard:()=>'<div id="stats"></div>',Sheets:sheets,Gate:scanner,Manage:settings}[tab]||book)();
  live()
 }
 let seq=0;
-async function sync(){const n=++seq,x=await api('view');if(n!==seq)return false;e=x;clock=e.now-Date.now();return true}
+async function sync(){const n=++seq,x=await api('view');if(n!==seq)return false;e=x;if(e.admin&&e.sheet?.pairs?.length)localStorage.ssCategories=JSON.stringify(e.sheet.pairs);clock=e.now-Date.now();return true}
 async function change(a,d={},next=tab){const r=await api(a,d);await sync();$('dialog').close();tab=next;render();return r}
 function tick(){if($('#timer')){const n=Math.max(0,Math.ceil(((e.own?.until||0)-Date.now()-clock)/1000));$('#timer').textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');if(!n){tab='Book';render();note('Hold expired')}}}
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
@@ -122,6 +148,9 @@ const share=(title,url)=>pop(`<h2>${title}</h2><input readonly value="${esc(url)
 async function hold(seats){await change('hold',{seats},'Checkout')}
 async function mail(order){await api('mail',{order});note('Email accepted by provider')}
 async function action(a,v){
+ if(a==='refreshSheet'){await sync();render()}
+ if(a==='copyScript')await copyScript();
+ if(a==='sheetOff'&&confirm('Revoke this connection? Existing sheet records will remain.'))await change(a);
  if(a==='tab'){tab=v;await sync();render();window.scrollTo(0,0)}
  if(a==='resume'){tab='Checkout';render()}
  if(a==='stand')grid(+v);
@@ -150,6 +179,7 @@ async function action(a,v){
 }
 async function send(f){
  const data=new FormData(f),d=Object.fromEntries(data),a=f.dataset.form;
+ if(a==='sheetLink'||a==='category'){await change(a,d);if(a==='sheetLink')localStorage.ssSheetUrl=d.url;return}
  if(a==='create'){const r=await api(a,d);location.href='?id='+r.id+'&tab=Dashboard';return}
  if(a==='recommend')return recommend(d);
  if(a==='manual')return hold(data.getAll('seat'));

@@ -8,7 +8,7 @@ let Q;
 if(process.env.DATABASE_URL){const{Pool}=require('pg'),pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:/localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL)?false:{rejectUnauthorized:false}});
  Q=async(s,p=[])=>{let i=0;return(await pool.query(s.replace(/\?/g,()=>'$'+ ++i),p)).rows}}
 else{const f=process.env.DB_FILE||path.join(__dirname,'seatsphere.db');let D;try{D=new(require('node:sqlite').DatabaseSync)(f)}catch{D=require('better-sqlite3')(f)}D.exec('PRAGMA journal_mode=WAL');
- Q=async(s,p=[])=>(/^\s*select/i.test(s)||/RETURNING rev$/i.test(s))?D.prepare(s).all(...p):(D.prepare(s).run(...p),[])}
+ Q=async(s,p=[])=>(/^\s*select/i.test(s)||/RETURNING (rev|id)$/i.test(s))?D.prepare(s).all(...p):(D.prepare(s).run(...p),[])}
 const init=async()=>{for(const s of[
  'CREATE TABLE IF NOT EXISTS judge_events(id TEXT PRIMARY KEY,rev INTEGER,data TEXT,expires BIGINT)',
  'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE,phone TEXT UNIQUE,hash TEXT)',
@@ -44,8 +44,15 @@ const taken=async(sid,date,i)=>{const t=new Set,[R,C]=dims(i);
  (await Q('SELECT seat FROM seats WHERE stadium=? AND event_date=? AND sec=?',[sid,date,i])).forEach(x=>t.add(x.seat));return t};
 const find=id=>stadiums.find(s=>s.id===id),okDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))&&d>=new Date().toISOString().slice(0,10);
 const newId=()=>Date.now().toString(36)+crypto.randomBytes(3).toString('hex');
-const sess=u=>({token:jwt.sign({id:u.id,name:u.name},SECRET,{expiresIn:'7d'}),user:{name:u.name,email:u.email||'',phone:u.phone||''}});
-const auth=(q,s,n)=>{try{q.u=jwt.verify((q.headers.authorization||'').slice(7),SECRET);n()}catch{s.status(401).json({error:'Please log in first'})}};
+const sessionTag=u=>crypto.createHmac('sha256',SECRET).update(u.id+'|'+(u.hash||'')).digest('hex');
+async function signedUser(token){
+ const user=jwt.verify(token,SECRET);
+ const [account]=await Q('SELECT users.id,users.hash,google_accounts.subject FROM users LEFT JOIN google_accounts ON users.id=google_accounts.uid WHERE users.id=?',[user.id]);
+ if(!account||(user.tag?user.tag!==sessionTag(account):account.hash&&account.subject))throw Error('Session expired');
+ return user
+}
+const sess=u=>({token:jwt.sign({id:u.id,name:u.name,tag:sessionTag(u)},SECRET,{expiresIn:'7d'}),user:{name:u.name,email:u.email||'',phone:u.phone||''}});
+const auth=async(q,s,n)=>{try{q.u=await signedUser((q.headers.authorization||'').slice(7));n()}catch{s.status(401).json({error:'Please log in first'})}};
 const isDup=e=>/CONSTRAINT|23505/.test(e&&e.code||'');
 const A=f=>(rq,rs,n)=>f(rq,rs,n).catch(e=>{if(isDup(e))return rs.status(409).json({error:'Already exists'});console.error(e);rs.status(500).json({error:'Server error. Please try again.'})});
 const shape=r=>({id:r.id,stadiumName:r.stadium_name,addr:r.addr,date:r.event_date,secName:r.sec_name,seats:JSON.parse(r.seats),total:+r.total,method:r.method,last4:r.last4||undefined});
@@ -58,7 +65,7 @@ const googleClient=/^[\w-]+\.apps\.googleusercontent\.com$/.test(clientId)?new (
 app.get('/api/google',(_,s)=>s.json({clientId:googleClient?clientId:null}));
 app.post('/api/google',A(async(q,s)=>{
  if(!googleClient)return s.status(503).json({error:'Google sign-in is unavailable.'});
- const {credential,password}=q.body||{};
+ const {credential,password,newPassword}=q.body||{};
  if(!q.is('application/json')||typeof credential!=='string'||credential.length>7000)return s.status(400).json({error:'Invalid sign-in request'});
  let p;
  try{p=(await googleClient.verifyIdToken({idToken:credential,audience:clientId})).getPayload()}
@@ -70,8 +77,18 @@ app.post('/api/google',A(async(q,s)=>{
  const [existing]=await Q('SELECT * FROM users WHERE email=?',[email]);
  if(existing){
   if(!existing.hash)return s.status(409).json({error:'Please use your original sign-in method.'});
-  if(!password)return s.json({link:true,email});
+  const canReset=/@gmail\.com$/i.test(email)&&Number.isInteger(p.iat)&&Math.abs(Date.now()/1000-p.iat)<300;
+  if(newPassword!==undefined){
+   if(!canReset)return s.status(401).json({error:'Sign in again with your Gmail account to reset.'});
+   if(typeof newPassword!=='string'||newPassword.length<10||Buffer.byteLength(newPassword)>72)return s.status(400).json({error:'Choose a new SeatSphere password of at least 10 characters and at most 72 bytes.'});
+   const next=await bcrypt.hash(newPassword,10);
+   const changed=await Q('UPDATE users SET hash=? WHERE id=? AND hash=? AND NOT EXISTS (SELECT 1 FROM google_accounts WHERE uid=?) RETURNING id',[next,existing.id,existing.hash,existing.id]);
+   if(!changed.length)return s.status(409).json({error:'Account changed. Sign in again.'});
+   existing.hash=next
+  }else{
+  if(!password)return s.json({link:true,email,canReset});
   if(typeof password!=='string'||!(await bcrypt.compare(password,existing.hash)))return s.status(401).json({error:'Incorrect SeatSphere password.'});
+  }
   await Q('INSERT INTO google_accounts(subject,uid) VALUES(?,?)',[p.sub,existing.id]);
   return s.json(sess(existing))
  }
@@ -89,7 +106,7 @@ app.get('/api/event/:id/:date/:sec',A(async(q,s)=>{const st=find(q.params.id),i=
 app.post('/api/signup',A(async(q,s)=>{const{name,email,password}=q.body||{};
  if(!name||String(name).trim().length<2||!/^\S+@\S+\.\S+$/.test(email||'')||String(password||'').length<8)return s.status(400).json({error:'Enter your name, a valid email and a password of 8+ characters'});
  const em=email.toLowerCase();if((await Q('SELECT id FROM users WHERE email=?',[em])).length)return s.status(409).json({error:'This email is already registered'});
- const u={id:newId(),name:String(name).trim().slice(0,60),email:em};await Q('INSERT INTO users(id,name,email,hash) VALUES(?,?,?,?)',[u.id,u.name,em,await bcrypt.hash(String(password),10)]);s.json(sess(u))}));
+ const u={id:newId(),name:String(name).trim().slice(0,60),email:em,hash:await bcrypt.hash(String(password),10)};await Q('INSERT INTO users(id,name,email,hash) VALUES(?,?,?,?)',[u.id,u.name,em,u.hash]);s.json(sess(u))}));
 app.post('/api/login',A(async(q,s)=>{const{email,password}=q.body||{},[u]=await Q('SELECT * FROM users WHERE email=?',[String(email||'').toLowerCase()]);
  if(!u||!u.hash||!(await bcrypt.compare(String(password||''),u.hash)))return s.status(401).json({error:'Wrong email or password'});s.json(sess(u))}));
 // ---------- Mobile number + OTP ----------
@@ -141,6 +158,6 @@ app.get('/stadium/:id',(q,s)=>{const x=find(q.params.id);if(!x)return s.status(4
  const t=`${x.name}, ${x.city} – 3D Seat Map & ${x.sport==='cricket'?'Cricket':'Football'} Tickets | ${BRAND}`,d=`Book tickets for ${x.name}, ${x.addr}. Capacity ${x.cap.toLocaleString('en-IN')}. Explore every section in 3D and see the view from your seat.`,url=`${BASE}/stadium/${x.id}`;
  const ld=JSON.stringify({'@context':'https://schema.org','@type':'StadiumOrArena',name:x.name,url,maximumAttendeeCapacity:x.cap,address:{'@type':'PostalAddress',streetAddress:x.addr,addressLocality:x.city,addressCountry:x.country}}).replace(/</g,'\\u003c');
  s.type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(t)}</title><meta name="description" content="${esc(d)}"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="canonical" href="${url}"><meta property="og:title" content="${esc(t)}"><meta property="og:description" content="${esc(d)}"><meta property="og:url" content="${url}"><script type="application/ld+json">${ld}</script></head><body style="font-family:system-ui;max-width:640px;margin:40px auto;padding:0 16px"><h1>${esc(x.name)}</h1><p>${esc(x.addr)} · ${x.sport} · capacity ${x.cap.toLocaleString('en-IN')}</p><p><a href="/?s=${x.id}">Open the 3D seat map and book tickets →</a></p></body></html>`)});
-require('./demo')({app,Q,find,sections,dims,okDate,jwt,SECRET});
+require('./demo')({app,Q,find,sections,dims,okDate,signedUser});
 setInterval(()=>Q('DELETE FROM judge_events WHERE expires<=?',[Date.now()]).catch(console.error),3600000).unref();
 init().then(()=>app.listen(PORT,()=>console.log(`${BRAND} running at ${BASE}`+(process.env.DATABASE_URL?' (Postgres)':' (SQLite)')))).catch(e=>{console.error(e);process.exit(1)});

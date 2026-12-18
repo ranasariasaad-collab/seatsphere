@@ -1,0 +1,61 @@
+// SeatSphere. Use a private standalone project at script.google.com.
+// Only the organizer should have access to this script.
+const config={event:'EVENT_PLACEHOLDER',token:'TOKEN_PLACEHOLDER',spreadsheet:'SHEET_PLACEHOLDER',endpoint:'ORIGIN_PLACEHOLDER/api/demo'};
+
+function connectSeatSphere(){
+ const file=SpreadsheetApp.openById(config.spreadsheet);
+ const props=PropertiesService.getUserProperties();
+ const name='SeatSphere '+config.event.slice(0,10);
+ let tab=file.getSheetByName(name);
+ if(!tab){
+   tab=file.insertSheet(name);
+   props.setProperty(config.event,String(tab.getSheetId()));
+   tab.setFrozenRows(1);
+ }
+ if(String(tab.getSheetId())!==props.getProperty(config.event))throw Error('Tab name already in use. Rename the existing tab before setup.');
+ syncSeatSphere();
+ stopSeatSphere();
+ ScriptApp.newTrigger('syncSeatSphere').timeBased().everyMinutes(1).create();
+}
+function stopSeatSphere(){
+ ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='syncSeatSphere').forEach(t=>ScriptApp.deleteTrigger(t));
+}
+function requestSeatSphere(action,extra){
+ const r=UrlFetchApp.fetch(config.endpoint,{method:'post',contentType:'application/json',headers:{'x-demo-key':config.token},payload:JSON.stringify(Object.assign({action:action,id:config.event},extra)),muteHttpExceptions:true,followRedirects:false});
+ if(r.getResponseCode()!==200){
+   if([400,403,404].includes(r.getResponseCode()))stopSeatSphere();
+   throw Error('SeatSphere response '+r.getResponseCode()+'. Check event access and expiry.');
+ }
+ return JSON.parse(r.getContentText());
+}
+function syncSeatSphere(){
+ const lock=LockService.getUserLock();
+ if(!lock.tryLock(1000))return;
+ try{
+ const file=SpreadsheetApp.openById(config.spreadsheet);
+ const tab=file.getSheetByName('SeatSphere '+config.event.slice(0,10));
+ if(!tab||String(tab.getSheetId())!==PropertiesService.getUserProperties().getProperty(config.event))throw Error('Managed ticket tab missing or changed.');
+ const categories=file.getSheetByName('Stadium Categories');
+ let pairs=[];
+ if(categories&&categories.getLastRow()>1){
+   const rows=categories.getRange(1,1,Math.min(300,categories.getLastRow()),2).getDisplayValues();
+   const first=rows.shift();
+   if(/^stadium( name)?$/i.test(first[0].trim())&&/^category$/i.test(first[1].trim())){
+     pairs=rows.filter(r=>r[0]&&r[1]).slice(0,60).map(r=>r.map(v=>v.trim().slice(0,60)));
+   }
+ }
+ const data=requestSeatSphere('sheetRead',{});
+ const rows=data.rows;
+ const range=tab.getRange(1,1,rows.length,rows[0].length);
+ range.setValues(rows.map(r=>r.map(v=>typeof v==='string'&&/^\s*[=+\-@]/.test(v)?"'"+v:v)));
+ tab.getRange(1,1,1,rows[0].length).setBackground('#102638').setFontColor('#65efca').setFontWeight('bold');
+ if(tab.getLastRow()>rows.length)tab.getRange(rows.length+1,1,tab.getLastRow()-rows.length,rows[0].length).clearContent();
+ if(!PropertiesService.getUserProperties().getProperty('sized')){
+ tab.autoResizeColumns(1,rows[0].length);
+ PropertiesService.getUserProperties().setProperty('sized','1');
+ }
+ SpreadsheetApp.flush();
+ requestSeatSphere('sheetAck',{revision:data.revision,pairs:pairs});
+ }finally{lock.releaseLock()}
+}
+

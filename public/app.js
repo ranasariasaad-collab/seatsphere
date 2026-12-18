@@ -67,10 +67,12 @@ async function pickStadium(st,date=S.date){
 $('#dt').addEventListener('click',e=>{try{e.currentTarget.showPicker?.()}catch{}});
 $('#dt').min=iso(new Date());$('#dt').onchange=e=>{if(e.target.value&&e.target.validity.valid&&S.st)pickStadium(S.st,e.target.value);else e.target.value=S.date};
 $('#pick').onclick=()=>{
- mod('Choose a stadium','<input id="q" placeholder="Search stadium, city or country" aria-label="Search"><div class="two"><select id="sp" aria-label="Sport"><option value="">All sports</option><option value="cricket">Cricket</option><option value="football">Football</option></select><select id="rg" aria-label="Region"><option value="">Worldwide</option><option value="in">India</option><option value="w">Outside India</option></select></div><div id="ls"></div>','stadiums');
+ mod('Choose a stadium','<input id="q" placeholder="Search stadium, city or country" aria-label="Search"><div class="two"><select id="sp" aria-label="Sport"><option value="">All sports</option><option value="cricket">Cricket</option><option value="football">Football</option></select><select id="rg" aria-label="Region"><option value="">Worldwide</option><option value="in">India</option><option value="w">Outside India</option></select></div><select id="venueCategory" aria-label="Category"><option value="">All categories</option></select><div id="ls"></div>','stadiums');
+ const pairs=JSON.parse(localStorage.ssCategories||'[]'),cat=s=>pairs.find(r=>r[0].toLowerCase()===s.name.toLowerCase())?.[1]||s.sport;
+ const category=$('#venueCategory');for(const c of new Set(S.list.map(cat)))category.add(new Option(c,c));category.hidden=!pairs.length;
  const draw=()=>{const q=$('#q').value.toLowerCase().trim(),sp=$('#sp').value,rg=$('#rg').value;
- $('#ls').innerHTML=S.list.filter(s=>(!sp||s.sport===sp)&&(!rg||(rg==='in')===(s.country==='India'))&&[s.name,s.city,s.country].join(' ').toLowerCase().includes(q)).map(s=>'<button class="row" data-st="'+s.id+'"><span>'+esc(s.name)+'<small>'+esc(s.city)+' · '+esc(s.country)+'</small></span><small class="sport">'+s.sport+'</small>'+icon(S.st?.id===s.id?'check':'right')+'</button>').join('')||'<p>No stadiums match this search.</p>'};
- ['#q','#sp','#rg'].forEach(i=>$(i).oninput=draw);draw();
+ $('#ls').innerHTML=S.list.filter(s=>(!category.value||cat(s)===category.value)&&(!sp||s.sport===sp)&&(!rg||(rg==='in')===(s.country==='India'))&&[s.name,s.city,s.country].join(' ').toLowerCase().includes(q)).map(s=>'<button class="row" data-st="'+s.id+'"><span>'+esc(s.name)+'<small>'+esc(s.city)+' · '+esc(s.country)+'</small></span><small class="sport">'+s.sport+'</small>'+icon(S.st?.id===s.id?'check':'right')+'</button>').join('')||'<p>No stadiums match this search.</p>'};
+ ['#q','#sp','#rg','#venueCategory'].forEach(i=>$(i).oninput=draw);draw();
  $('#ls').onclick=e=>{const b=e.target.closest('[data-st]');if(b){dismiss();pickStadium(S.list.find(s=>s.id===b.dataset.st))}}
 };
 $('#saveView').onclick=export4K;
@@ -282,10 +284,10 @@ async function googleButton(token,done){
   await identityScript;if(!active())return;
   const host=document.createElement('div');host.style.cssText='display:grid;justify-content:center;margin:14px auto 0';
   $('#authForm').after(host);
-  const finish=async(credential,password)=>{
+  const finish=async(credential,password,newPassword)=>{
    if(!active())return;
    try{
-    const j=await api('/google',{method:'POST',body:{credential,password}});
+    const j=await api('/google',{method:'POST',body:{credential,password,newPassword}});
     if(!active())return;
     if(j.link){
      host.remove();$('.authLinks').hidden=true;
@@ -293,6 +295,16 @@ async function googleButton(token,done){
      $('#authForm').previousElementSibling.textContent='Enter your SeatSphere password once to link '+j.email+' and keep your tickets.';
      $('#authForm').innerHTML='<label>SeatSphere password<input type="password" id="linkPassword" autocomplete="current-password" required></label><p id="er" role="alert"></p><button class="cta">Link and sign in</button>';
      $('#authForm').onsubmit=e=>{e.preventDefault();finish(credential,$('#linkPassword').value)};
+     const form=$('#authForm');
+     const reset=document.createElement('button');reset.type='button';reset.textContent='Forgot SeatSphere password?';reset.style.cssText='color:#ffda86;background:transparent;width:100%;padding:13px';
+     if(j.canReset)form.append(reset);
+     reset.onclick=()=>{
+      $('#dialogTitle').textContent='Recover your SeatSphere account';
+      form.previousElementSibling.textContent='Google verified '+j.email+'. Choose a new SeatSphere password. This links Google, keeps your tickets and signs out other sessions. Never enter your Google password.';
+      form.innerHTML='<label>New SeatSphere password<input id="newPass" type="password" autocomplete="new-password" required minlength="10" placeholder="At least 10 characters"></label><label>Confirm new password<input id="confirmPass" type="password" required autocomplete="new-password"></label><p id="er" role="alert"></p><button class="cta">Reset and link Google</button>';
+      form.onsubmit=evt=>{evt.preventDefault();const pwd=$('#newPass').value;if(pwd!==$('#confirmPass').value){$('#er').textContent='Passwords do not match.';return}finish(credential,undefined,pwd)};
+      $('#newPass').focus()
+     };
      $('#linkPassword').focus();return
     }
     T=j.token;try{localStorage.setItem('t',T)}catch{}S.user=j.user;acct();dismiss();if(done)done()

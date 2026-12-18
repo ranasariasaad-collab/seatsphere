@@ -24,7 +24,7 @@ function ticketsPDF(e,items){
  }doc.end()})().catch(reject)
  })
 }
-module.exports=({app,Q,find,sections,dims,okDate,jwt,SECRET})=>{
+module.exports=({app,Q,find,sections,dims,okDate,signedUser})=>{
  app.get('/scanner.js',(_,s)=>s.sendFile(require.resolve('jsqr')));
  const limits=new Map();
  setInterval(()=>limits.clear(),60000).unref();
@@ -34,14 +34,14 @@ module.exports=({app,Q,find,sections,dims,okDate,jwt,SECRET})=>{
  const b=req.body||{},a=b.action,key=req.get('x-demo-key')||'';
  check(/^[a-f0-9]{32}$/.test(key),'Open the demo again');
  const actor=hash(key),ip=req.ip+':'+a;
- check(['create','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR'].includes(a));
+ check(['create','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR','sheetLink','sheetOff','sheetRead','sheetAck','category'].includes(a));
  const count=(limits.get(ip)||0)+1;limits.set(ip,count);
  check(count<=({create:8,mail:4,pdf:30,scan:60,view:500}[a]||100),'Try again in one minute');
  const settings=()=>{check(okDate(b.date)&&new Date(b.date).toISOString().slice(0,10)===b.date&&/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time),'Choose a valid future date and time');
  return {title:clean(b.title),date:b.date,time:b.time,notice:b.notice?clean(b.notice,120):'',age:!!b.age}};
  if(a==='create'){
  const st=find(b.stadium);check(st);
- const e={...settings(),id:id(),admin:actor,gate:id(),stadium:st.id,venue:st.name,created:Date.now(),prices:{},blocked:[],holds:[],tickets:[],log:[],wait:[],alerts:[]};
+ const e={...settings(),category:b.category?clean(b.category,60):st.sport,id:id(),admin:actor,gate:id(),stadium:st.id,venue:st.name,created:Date.now(),prices:{},blocked:[],holds:[],tickets:[],log:[],wait:[],alerts:[]};
  await Q('INSERT INTO judge_events(id,rev,data,expires) VALUES(?,0,?,?)',[e.id,JSON.stringify(e),Date.now()+7*86400000]);
  return res.json({id:e.id})
  }
@@ -64,11 +64,35 @@ module.exports=({app,Q,find,sections,dims,okDate,jwt,SECRET})=>{
  let out={};
  if(a==='view'){
  const {title,date,time,venue,stadium,notice,age}=e;
- const summary={title,date,time,venue,stadium,notice,age,admin,staff,sold,held,blocked:e.blocked,stands,own,mine,now,mailReady,expires:+row.expires,waiting:e.wait.find(w=>w.owner===actor),alert:e.alerts.includes(actor)};
- if(admin)Object.assign(summary,{gateKey:e.gate,records:e.tickets.map(({code,owner,invite,...t})=>t),log:e.log,queue:e.wait.length});
+ const summary={category:e.category||find(e.stadium).sport,title,date,time,venue,stadium,notice,age,admin,staff,sold,held,blocked:e.blocked,stands,own,mine,now,mailReady,expires:+row.expires,waiting:e.wait.find(w=>w.owner===actor),alert:e.alerts.includes(actor)};
+ if(admin)Object.assign(summary,{sheet:e.sheet,gateKey:e.gate,records:e.tickets.map(({code,owner,invite,...t})=>t),log:e.log,queue:e.wait.length});
  return res.json(summary)
  }
- if(a==='linkQR'){
+ if(a==='sheetLink'){
+ check(admin,'Organizer access required');
+ e.sheet={key:id(),url:clean(b.url,280),synced:0,revision:-1};
+ check(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[a-zA-Z0-9_-]{20,120}\/edit(?:[?#][a-zA-Z0-9_?=&.#%-]*)?$/.test(e.sheet.url),'Paste a Google Sheets edit link');
+ audit('Sheets access created');
+}
+if(a==='sheetOff'){check(admin);delete e.sheet;audit('Sheets access revoked')}
+if(a==='category'){check(admin);e.category=b.value?clean(b.value,60):'';audit('Venue category updated')}
+if(a==='sheetRead'||a==='sheetAck'){
+ check(e.sheet&&key===e.sheet.key,'Sheets access revoked');
+ if(a==='sheetRead'){
+ const rows=[['Ticket ID','Order','Event','Stadium','Category','Date','Stand','Row','Seat','Guest (demo)','Amount INR','Payment (demo)','Status','Booked UTC','Entry UTC','Refund UTC','Net INR','Extras']];
+ const stamp=t=>t?new Date(t).toISOString():'';
+ for(const t of e.tickets)rows.push([t.id,t.order,e.title,e.venue,e.category||find(e.stadium).sport,e.date,t.no,t.r+1,t.c+1,t.name,t.price,t.method,t.cancelled?'Refunded':t.entry?'Entered':'Confirmed',stamp(t.at),stamp(t.entry),stamp(t.cancelled),t.cancelled?0:t.price,t.extra]);
+ return res.json({rows,revision:row.rev});
+ }
+ check(integer(b.revision,0,row.rev)&&Array.isArray(b.pairs)&&b.pairs.length<=60);
+ const pairs=b.pairs.map(r=>{check(Array.isArray(r));return [clean(r[0],60),clean(r[1],60)]});
+ e.sheet.synced=now;e.sheet.revision=b.revision;e.sheet.pairs=pairs;
+ const matched=pairs.find(r=>r[0].toLowerCase()===e.venue.toLowerCase());
+ if(matched)e.category=matched[1];
+}
+
+
+if(a==='linkQR'){
  check(b.kind==='fan'||admin&&b.kind==='gate');
  const link=process.env.BASE_URL||'http://localhost:'+(process.env.PORT||3000);
  return res.json({image:await QR.toDataURL(link.replace(/\/$/,'')+'/demo.html?id='+e.id+(b.kind==='gate'?'&gate=1#gate='+e.gate:''),{width:340})})
@@ -131,7 +155,7 @@ module.exports=({app,Q,find,sections,dims,okDate,jwt,SECRET})=>{
  const pdf=await ticketsPDF(e,items);
  if(a==='pdf')return res.type('pdf').send(pdf);
  check(mailReady,'Demo inbox only');
- let user;try{user=jwt.verify((req.headers.authorization||'').slice(7),SECRET)}catch{}
+ let user;try{user=await signedUser((req.headers.authorization||'').slice(7))}catch{}
  check(user?.id,'Sign in with Google first');
  const [contact]=await Q('SELECT users.email FROM users JOIN google_accounts ON users.id=google_accounts.uid WHERE users.id=?',[user.id]);
  check(contact?.email,'A linked Google account is required');
