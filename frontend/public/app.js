@@ -113,7 +113,7 @@ async function selectSec(i,target){
  $('#sectionNumber').textContent=stand.no;
  $('#standName').textContent=stand.name;
  $('#rowNumber').textContent='Checking availability…';
- $('#renderNote').textContent='3D preview · Drag to look around';
+ $('#renderNote').textContent=(i>=40?'Inside the VIP box':'3D preview')+' · Drag to look around';
  $('#wide').innerHTML=icon('list')+'Seat map';
  $('#wide').setAttribute('aria-label','Show seat map');
  seatPanel.hidden=false;
@@ -181,10 +181,21 @@ document.addEventListener('keydown',e=>{
  if(delta){e.preventDefault();stepSeat(delta)}
 });
 function previewChair(e){
- if(!canExplore()||tw||!nearGroup?.userData.backs)return;
+ if(!canExplore()||tw)return;
  const rect=cv.getBoundingClientRect();
  M.set((e.clientX-rect.left)*2/rect.width-1,1-(e.clientY-rect.top)*2/rect.height);
  RC.setFromCamera(M,cam);
+ if(S.sec>=40){
+  const sofa=G.userData.suite?.userData.sofas;
+  if(!sofa)return;
+  const hit=RC.intersectObject(sofa,false)[0];
+  if(!hit)return;
+  // Each seat has three leather instances (base cushion, back and arm).
+  const seat=Math.floor(hit.instanceId/3),row=Math.floor(seat/8),col=seat%8;
+  if(row!==preview.r||col!==preview.c){focusSeat(S.sec,row,col,.44);quickSeat()}
+  return
+ }
+ if(!nearGroup?.userData.backs)return;
  const {backs,cushions,places}=nearGroup.userData;
  const hit=RC.intersectObjects([backs,cushions],false)[0];
  if(!hit)return;
