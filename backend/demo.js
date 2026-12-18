@@ -66,7 +66,7 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser,delivery})=>{
  const b=req.body||{},a=b.action,key=req.get('x-event-key')||req.get('x-demo-key')||'';
  check(/^[a-f0-9]{32}$/.test(key),'Reopen the event');
  const actor=hash(key),ip=req.ip+':'+a;
- check(['owned','create','publish','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR','sheetLink','sheetOff','sheetRead','sheetAck','category'].includes(a));
+ check(['guide','promo','quote','owned','create','publish','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR','sheetLink','sheetOff','sheetRead','sheetAck','category'].includes(a));
  const count=(limits.get(ip)||0)+1;limits.set(ip,count);
  check(count<=({create:8,mail:4,pdf:30,scan:60,view:500}[a]||100),'Try again in one minute');
  const settings=()=>{check(okDate(b.date)&&new Date(b.date).toISOString().slice(0,10)===b.date&&/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time),'Choose a valid future date and time');
@@ -92,7 +92,7 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser,delivery})=>{
  const e=JSON.parse(row.data),admin=studio,staff=admin||key===e.gate;
  // The server requires an active owner session for every studio request.
  const stands=sections(find(e.stadium));
- for(const s of stands){s.rowPrices=s.rowPrices.map((p,r)=>e.prices[s.i+'-'+r]??p);s.price=Math.min(...s.rowPrices)}
+ for(const s of stands){s.guide=e.guides?.[s.i]||null;s.rowPrices=s.rowPrices.map((p,r)=>e.prices[s.i+'-'+r]??p);s.price=Math.min(...s.rowPrices)}
  e.holds=e.holds.filter(h=>h.until>now);
  const active=e.tickets.filter(t=>!t.cancelled),sold=active.map(t=>t.seat),held=e.holds.flatMap(h=>h.seats);
  const busy=[...sold,...held,...e.blocked];
@@ -106,9 +106,30 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser,delivery})=>{
  if(a==='view'){
  const {title,date,time,venue,stadium,notice,age}=e;
  const summary={published:e.published===true,category:e.category||find(e.stadium).sport,title,date,time,venue,stadium,notice,age,admin,staff,sold,held,blocked:e.blocked,stands,own,mine,now,mailReady,expires:+row.expires,waiting:e.wait.find(w=>w.owner===actor),alert:e.alerts.includes(actor)};
- if(admin)Object.assign(summary,{sheet:e.sheet,gateKey:e.gate,records:e.tickets.map(({code,owner,invite,...t})=>t),log:e.log,queue:e.wait.length});
+ if(admin)Object.assign(summary,{promo:e.promo,sheet:e.sheet,gateKey:e.gate,records:e.tickets.map(({code,owner,invite,...t})=>t),log:e.log,queue:e.wait.length});
  return res.json(summary)
  }
+ if(a==='guide'){
+ check(admin&&integer(+b.i,0,59),'Organizer access required');
+ const field=(k,n)=>String(b[k]||'').trim().slice(0,n);
+ e.guides||={};
+ const data={title:field('title',65),directions:field('directions',200),perks:field('perks',160),warning:field('warning',140)};
+ for(const k of ['access','family','food','shade'])data[k]=b[k]==='on'||b[k]===true;
+ e.guides[+b.i]=Object.values(data).some(Boolean)?data:null;
+ audit('Updated stand '+stands[+b.i].no)
+ }
+ if(a==='promo'){
+ check(admin,'Organizer access required');
+ const code=String(b.code||'').trim().toUpperCase();
+ check(!code||(/^[A-Z0-9]{3,16}$/.test(code)&&integer(+b.percent,1,90)),'Invalid promotion');
+ e.promo=code?{code,percent:+b.percent}:null;audit(code?'Promotion updated':'Promotion disabled')
+ }
+ const reduction=()=>{
+ if(!b.coupon)return 0;
+ check(e.promo&&String(b.coupon).trim().toUpperCase()===e.promo.code,'Promotion invalid or expired');
+ return e.promo.percent
+ };
+ if(a==='quote'){check(own,'Hold expired');return res.json({discount:reduction()})}
  if(a==='sheetLink'){
  check(admin,'Organizer access required');
  e.sheet={key:id(),url:clean(b.url,280),synced:0,revision:-1};
@@ -166,12 +187,14 @@ if(a==='linkQR'){
  check(['UPI','Card','Bank','Split'].includes(b.method));
  check(!e.age||b.verified,'Confirm each attendee is 18 or older');
  check(!b.comp||admin);
+ const discount=reduction();
+ check(!discount||discount===+b.rate,'Apply the code again before confirming');
  const extras=(b.food?150:0)+(b.park?100:0);
  const extra=[b.food?'Snack box':'',b.park?'Parking':''].filter(Boolean).join(' + ')||'Seat reservation';
  own.seats.forEach((seat,j)=>{
  const {i,r,c}=validSeat(seat),name=clean(b.names[j],30);
  check(!/\d/.test(name),'Use a nickname without numbers. Do not enter ID details.');
- e.tickets.push({id:id(),order:own.order,owner:actor,seat,i,r,c,no:stands[i].no,name,price:b.comp?0:own.prices[j]+(j?0:extras),extra:j?'Seat reservation':extra,method:b.comp?'Guest':b.method,verified:!!b.verified,code:e.id.slice(0,8)+'-'+id(),at:now})
+ e.tickets.push({id:id(),order:own.order,owner:actor,seat,i,r,c,no:stands[i].no,name,discount,price:b.comp?0:Math.round(own.prices[j]*(100-discount)/100)+(j?0:extras),extra:j?'Seat reservation':extra,method:b.comp?'Guest':b.method,verified:!!b.verified,code:e.id.slice(0,8)+'-'+id(),at:now})
  });
  e.holds=e.holds.filter(h=>h!==own);audit('Confirmed '+own.order+' • '+own.seats.length+' seats');out={order:own.order}
  }

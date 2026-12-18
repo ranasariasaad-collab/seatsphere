@@ -652,7 +652,7 @@ function build(st){
  }
  const board=lit(0xffffff,tex(1024,448,x=>{
  x.fillStyle='#081220';x.fillRect(0,0,1024,448);x.textAlign='center';x.fillStyle='#e7effa';x.font='bold 59px Arial';x.fillText(st.name.toUpperCase(),512,110,952);
- x.fillStyle='#ffc269';x.font='bold 122px Arial';x.fillText(cr?'CRICKET':'FOOTBALL',512,277);x.fillStyle='#a8d5ea';x.font='40px Arial';x.fillText('SEATSPHERE   •   '+st.city.toUpperCase(),512,390,900)
+ x.fillStyle='#ffc269';x.font='bold 122px Arial';x.fillText(room&&show?show.title.toUpperCase():(cr?'CRICKET':'FOOTBALL'),512,277,960);x.fillStyle='#a8d5ea';x.font='40px Arial';x.fillText(room&&show?show.date+'   •   '+show.time+' IST':'SEATSPHERE   •   '+st.city.toUpperCase(),512,390,900)
  }));
  const monitors=id==='metlife'?[.75,2.39,3.89,5.53]:id==='real'?[]:id==='river'?[0]:[.52,Math.PI+.52];
  for(const t of monitors){
@@ -942,7 +942,7 @@ function resolution(){
  const ratio=Math.min(devicePixelRatio,1.65,Math.sqrt(2400000/(w*h)));
  if(R.getPixelRatio()!==ratio)R.setPixelRatio(ratio)
 }
-function frame(stamp){requestAnimationFrame(frame);
+function frame(stamp){requestAnimationFrame(frame);if(document.hidden)return;
  if(!$('#modal').hidden&&!tw)return;
 
  const view=[S.mode,venueSeq,S.sec,preview?.r,preview?.c,yaw.x,yaw.y,cv.width,cv.height,cam.fov].join('/');
@@ -955,6 +955,7 @@ function frame(stamp){requestAnimationFrame(frame);
  else if(S.mode==='orbit'){cam.position.copy(orbitPos());look.set(0,O.y,0)}
  cam.lookAt(look);if(S.mode==='seat'){cam.rotateY(yaw.x);cam.rotateX(yaw.y)}const hideDetail=(!!tw||drag)&&S.mode==='seat';
  if(hideDetail)for(const m of far)m.visible=false;
+ if(G?.userData.fans)G.userData.fans.visible=matchMode&&!exterior&&!tw;
  if(G?.userData.suite)G.userData.suite.visible=S.mode==='seat'&&S.sec>=40&&(!tw?.route||tw.elapsed/tw.d>.88);
  if(G?.userData.sectionEdges)G.userData.sectionEdges.visible=S.mode==='orbit'&&!exterior&&!tw;
  R.render(sc,cam);
@@ -1323,7 +1324,7 @@ function grounds({add,mat,lit,box,beam,band,windows,edge,top,depth,H,deck,sill,i
 let night=true,exterior=false,mediaView=false;
 try{night=localStorage.getItem('ss.light')!=='day'}catch{}
 const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-function setLight(value){
+function setLight(value){document.body.classList.remove('sunset');
  night=value;
  if(G&&G.userData.fieldNight!==night){
  const field=G.userData.field;

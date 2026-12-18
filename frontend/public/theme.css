@@ -360,3 +360,25 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 @media(max-width:759px){#standPins .standLabel{width:24px;height:18px;font-size:10px;border-radius:4px}}
 
 #pressPin:disabled{opacity:1;cursor:default} .standDiagram button{width:6.55%;height:5.15%;font-size:2.86cqw;border-radius:4px} .standDiagram:has(button:nth-child(22)) button{padding:0}
+
+#rail #atmosphere{width:auto;min-width:42px;align-self:center;font-size:0;border-radius:12px}
+#rail #atmosphere:after{content:'◐';font:24px Arial}
+#rail #atmosphere:hover:before{content:'Atmosphere';position:absolute;right:110%;background:#0a1525;padding:9px;border-radius:8px;font:700 12px Manrope;color:#fff}
+#studioLink{background:#101e2eee!important;border:1px solid #52627c;border-radius:10px!important;color:#dbffae!important;box-shadow:0 4px 24px #0004}
+.sunset #c{filter:sepia(.29) saturate(1.28) hue-rotate(-12deg)}
+.sunset #shade{background:linear-gradient(#f6896138,transparent 55%,#210e2040)}
+.moods{display:flex;gap:8px;margin:16px 0}
+.viewGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.viewGrid>div{background:#172335;border:1px solid #354964;border-radius:14px;padding:10px}
+.viewGrid img{display:block;width:100%;border-radius:8px;margin-bottom:8px}
+.viewGrid button{padding:8px;font-size:12px}
+#dock,.top .chooser,#rail button,#lightMode{border-radius:16px}
+#dock button,#viewTools button,#exitView{border-radius:11px}
+#loading span{box-shadow:0 0 32px #94ea6338}
+#loading{letter-spacing:.04em}
+@media(max-width:600px){.viewGrid{gap:6px}.viewGrid>div{padding:6px;font-size:12px}.viewGrid button{padding:6px 3px;font-size:11px}}
+
+#ls [data-st] img{flex:none;border-radius:9px;object-fit:cover}
+#ls [data-st]{gap:12px;align-items:center}
+#ls [data-st] span{min-width:0;white-space:normal}
+@media(max-width:550px){#ls [data-st] img{width:66px;height:48px}#ls [data-st] .sport{display:none}}

@@ -56,10 +56,10 @@ function info(){
 async function pickStadium(st,date=S.date){
  const id=++venueSeq;seatRequest++;$('#loading').hidden=false;
  try{
- const sameVenue=S.st===st&&!!G?.userData.studio;
+ const sameVenue=S.st===st&&!!G?.userData.field;
  const ev=room?{sections:show.stands}:await api('/event/'+st.id+'/'+date);if(id!==venueSeq)return;
  S.st=st;S.date=date;S.ev=ev;S.sec=null;S.sel.clear();S.mode='orbit';seatPanel.hidden=true;tw=null;exterior=false;
- if(!sameVenue)build(st);cam.fov=45;cam.updateProjectionMatrix();info();setLight(night);resetOrbit(true);
+ savedViews.length=0;if(!sameVenue)build(st);setAudience();cam.fov=45;cam.updateProjectionMatrix();info();setLight(night);resetOrbit(true);
  document.title=st.name+' · SeatSphere';if(!room)history.replaceState(null,'','?s='+st.id);
  }catch(e){if(id===venueSeq){$('#dt').value=S.date;toast(e.message);console.error(e)}}
  finally{if(id===venueSeq)$('#loading').hidden=true}
@@ -71,7 +71,7 @@ $('#pick').onclick=()=>{
  const pairs=JSON.parse(localStorage.ssCategories||'[]'),cat=s=>pairs.find(r=>r[0].toLowerCase()===s.name.toLowerCase())?.[1]||s.sport;
  const category=$('#venueCategory');for(const c of new Set(S.list.map(cat)))category.add(new Option(c,c));category.hidden=!pairs.length;
  const draw=()=>{const q=$('#q').value.toLowerCase().trim(),sp=$('#sp').value,rg=$('#rg').value;
- $('#ls').innerHTML=S.list.filter(s=>(!category.value||cat(s)===category.value)&&(!sp||s.sport===sp)&&(!rg||(rg==='in')===(s.country==='India'))&&[s.name,s.city,s.country].join(' ').toLowerCase().includes(q)).map(s=>'<button class="row" data-st="'+s.id+'"><span>'+esc(s.name)+'<small>'+esc(s.city)+' · '+esc(s.country)+'</small></span><small class="sport">'+s.sport+'</small>'+icon(S.st?.id===s.id?'check':'right')+'</button>').join('')||'<p>No stadiums match this search.</p>'};
+ $('#ls').innerHTML=S.list.filter(s=>(!category.value||cat(s)===category.value)&&(!sp||s.sport===sp)&&(!rg||(rg==='in')===(s.country==='India'))&&[s.name,s.city,s.country].join(' ').toLowerCase().includes(q)).map(s=>'<button class="row" data-st="'+s.id+'"><img width="88" height="58" loading="lazy" alt="" src="/venues/'+s.id+'.webp"><span>'+esc(s.name)+'<small>'+esc(s.city)+' · '+esc(s.country)+'</small></span><small class="sport">'+s.sport+'</small>'+icon(S.st?.id===s.id?'check':'right')+'</button>').join('')||'<p>No stadiums match this search.</p>'};
  ['#q','#sp','#rg','#venueCategory'].forEach(i=>$(i).oninput=draw);draw();
  $('#ls').onclick=e=>{const b=e.target.closest('[data-st]');if(b){dismiss();pickStadium(S.list.find(s=>s.id===b.dataset.st))}}
 };
@@ -146,34 +146,48 @@ async function selectSec(i,target){
 
 function backAll(){
  if(!modal.hidden)return;
- pinnedSeat=null;seatRequest++;document.body.classList.remove('approaching','checking');
+ seatRequest++;document.body.classList.remove('approaching','checking');
  if(locator){locator.destroy();locator=null}
  mediaView=false;document.body.classList.remove('media');preview=null;hov=null;S.sec=null;S.mode='orbit';S.sel.clear();seatPanel.hidden=true;seatPanel.replaceChildren();
  setChairs(false);updateAppearance();paint();resetOrbit(false)
 }
 const selected=()=>[...S.sel].map(id=>{const [r,c]=id.split('-').map(Number);return {id,r,c,label:'R'+(r+1)+' · S'+(c+1),price:priceOf(S.ev.sections[S.sec],r)}});
 const total=()=>selected().reduce((n,x)=>n+x.price,0);
-let pinnedSeat=null;
+
 function canExplore(){
  return S.mode==='seat'&&preview&&!mediaView&&modal.hidden&&document.body.classList.contains('panorama')&&!document.body.matches('.checking,.approaching')
 }
+const savedViews=[];
 function updatePin(){
  const button=$('#compare');
- const same=pinnedSeat&&pinnedSeat.r===preview.r&&pinnedSeat.c===preview.c;
- button.textContent=!pinnedSeat?'Pin view':same?'Unpin':'Compare';
- button.title=!pinnedSeat?'Save this viewpoint to compare seats':same?'Remove the pin':'Switch to row '+(pinnedSeat.r+1)+', seat '+(pinnedSeat.c+1);
- button.classList.toggle('pinned',!!pinnedSeat);
- button.setAttribute('aria-label',button.title)
+ button.textContent=savedViews.length?'Compare · '+savedViews.length:'Pin view';
+ button.title='Compare up to four seat views';
+ button.setAttribute('aria-label',button.title);
+ button.classList.toggle('pinned',!!savedViews.length)
 }
 $('#compare').onclick=()=>{
- if(!canExplore())return;
- if(!pinnedSeat){
-  pinnedSeat={...preview};toast('View pinned. Move to another seat to compare.');updatePin();return
+ if(!canExplore()||tw)return;
+ const key=[S.st.id,S.date,preview.i,preview.r,preview.c].join('/');
+ if(!savedViews.some(x=>x.key===key)&&savedViews.length<4){
+  const canvas=document.createElement('canvas');canvas.width=520;canvas.height=320;
+  R.render(sc,cam);canvas.getContext('2d').drawImage(cv,0,0,520,320);
+  const s=S.ev.sections[preview.i];
+  savedViews.push({...preview,key,image:canvas.toDataURL('image/jpeg',.86),price:priceOf(s,preview.r),no:s.no})
  }
- if(pinnedSeat.r===preview.r&&pinnedSeat.c===preview.c){pinnedSeat=null;updatePin();return}
- const to=pinnedSeat;pinnedSeat={...preview};
- focusSeat(S.sec,to.r,to.c,.48);quickSeat()
+ updatePin();showViews()
 };
+function showViews(){
+ mod('Compare seats','<p>Pin another seat from the same stadium to compare views.</p><div class="viewGrid">'+savedViews.map((x,i)=>'<div><img src="'+x.image+'" alt="Section '+x.no+'"><strong>'+x.no+' · R'+(x.r+1)+' · S'+(x.c+1)+'</strong><p>'+money(x.price)+'</p><button data-open="'+i+'">View</button> <button data-drop="'+i+'">Remove</button></div>').join('')+'</div>');
+ mc.onclick=ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if('drop' in b.dataset){savedViews.splice(+b.dataset.drop,1);updatePin();return savedViews.length?showViews():dismiss()}
+  const x=savedViews[+b.dataset.open];if(!x)return;
+  if(x.i!==S.sec&&S.sel.size)return toast('Clear your seat selection before switching sections.');
+  dismiss();
+  if(x.i===S.sec){focusSeat(x.i,x.r,x.c,.4);quickSeat()}
+  else{backAll();selectSec(x.i,x)}
+ }
+}
 document.addEventListener('keydown',e=>{
  if(e.altKey||e.metaKey||e.ctrlKey||!canExplore())return;
  const cols=dimOf(S.sec)[1];
@@ -457,3 +471,49 @@ function eventLayers(){
  tint()
 }
 
+
+// Match atmosphere uses one point cloud and a user-initiated audio loop.
+let matchMode=false,soundContext,ambience;
+function setAudience(){
+ if(!G)return;
+ if(matchMode&&!G.userData.fans){
+  const pts=[],rgb=[],palette=[0xe7ebf2,0x2592c0,0xf68a42,0x293044,0xb93342,0xd1af77].map(x=>new THREE.Color(x));
+  for(const s of S.ev.sections){
+   if(s.t===2)continue;
+   const [a,b]=rng(s.p),[d,h,w,rise]=steps[s.t];
+   for(let r=0;r<22;r++)for(let c=0;c<36;c++){
+    const f=(r+.5)/22,t=a+(b-a)*(c+.5)/36;
+    const p=P(t,d+w*f,h+rise*f);
+    pts.push(p.x,p.y+.53,p.z);rgb.push(...palette[Math.floor(Math.random()*6)].toArray())
+   }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+  const crowd=new THREE.Points(geo,new THREE.PointsMaterial({size:.83,vertexColors:true}));
+  G.add(crowd);G.userData.fans=crowd
+ }
+ if(G.userData.fans)G.userData.fans.visible=matchMode;
+ previousView=''
+}
+function soundToggle(){
+ if(ambience){ambience.stop();ambience=null;return}
+ soundContext||=new AudioContext();soundContext.resume();
+ const ac=soundContext,buf=ac.createBuffer(1,ac.sampleRate*7,ac.sampleRate),a=buf.getChannelData(0);
+ let v=0;
+ for(let j=0;j<a.length;j++){v=.84*v+.16*(Math.random()*2-1);a[j]=v*(.19+.1*Math.sin(j/a.length*Math.PI*4))}
+ ambience=ac.createBufferSource();ambience.buffer=buf;ambience.loop=true;ambience.connect(ac.destination);ambience.start()
+}
+const atmosphere=document.createElement('button');
+atmosphere.id='atmosphere';atmosphere.title='Crowd, sound and sunset';atmosphere.setAttribute('aria-label','Match atmosphere');atmosphere.textContent='Atmosphere';
+$('#rail').append(atmosphere);
+atmosphere.onclick=()=>{
+ mod('Match atmosphere','<div class="moods"><button data-scene="day">Day</button><button data-scene="sunset">Sunset</button><button data-scene="night">Night</button></div><p>Preview a full stadium or explore empty stands.</p><button id="toggleFans">'+(matchMode?'Clear crowd':'Fill stands')+'</button> <button id="toggleSound">'+(ambience?'Mute ambience':'Play ambience')+'</button><p>Simulated crowd and sound. Booking availability stays unchanged.</p>');
+ mc.onclick=ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.scene){setLight(b.dataset.scene==='night');document.body.classList.toggle('sunset',b.dataset.scene==='sunset')}
+  else if(b.id==='toggleFans'){matchMode=!matchMode;setAudience()}
+  else if(b.id==='toggleSound')soundToggle();
+  dismiss()
+ }
+};
+document.addEventListener('visibilitychange',()=>{if(soundContext&&ambience)document.hidden?soundContext.suspend():soundContext.resume()});

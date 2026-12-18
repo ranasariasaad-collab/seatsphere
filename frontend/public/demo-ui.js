@@ -58,15 +58,96 @@ async function copyScript(){
 }
 
 
+document.body.classList.add(studio?'operations':'fans');
+function countdown(){
+ for(const el of document.querySelectorAll('[data-start]')){
+ const mins=Math.ceil((Date.parse(el.dataset.start+'+05:30')-Date.now())/60000);
+ el.textContent=mins>1440?Math.floor(mins/1440)+'d '+Math.floor(mins%1440/60)+'h to go':mins>0?Math.floor(mins/60)+'h '+mins%60+'m to go':'Starting now'
+ }
+}
+setInterval(countdown,30000);
+function matchBadge(x){
+ const teams=x.title.split(/\s+v(?:s\.?)?\s+/i);
+ return '<div class="matchMark">'+teams.slice(0,2).map(t=>'<b>'+esc(t.trim().slice(0,3).toUpperCase())+'</b>').join('<small>VS</small>')+'<time data-start="'+esc(x.date+'T'+x.time)+'"></time></div>'
+}
+function askSeats(){
+ const f=$('[data-form=recommend]'),text=$('#ask').value.toLowerCase().replaceAll(',','');
+ const words=['one','two','three','four','five','six','seven','eight'];
+ const q=text.replace(/\b(one|two|three|four|five|six|seven|eight)\b/g,m=>words.indexOf(m)+1);
+ const count=q.match(/\b(\d+)\s*(?:seats?|tickets?|people|together|adjacent|friends|vip)/)||q.match(/(?:for|group of)\s+(\d+)/);
+ const price=q.match(/(?:under|below|max|budget|within|upto|up to|₹|rs\.?)\s*₹?\s*(\d+(?:\.\d+)?)(k)?/);
+ if(!count&&!price&&!/vip|front|shade|family|cheap|view|accessible/.test(q))return note('Try “4 seats under ₹6000 near the front”');
+ if(count)f.elements.count.value=count[1];
+ if(price)f.elements.max.value=Math.floor(+price[1]*(price[2]?1000:1)*(/each|per seat/.test(q)?+f.elements.count.value:1));
+ for(const [name,re] of Object.entries({vip:/vip|lounge/,family:/family/,food:/food/,access:/accessible|wheelchair|step.free/,shade:/shade|covered/}))f.elements[name].checked=re.test(q);
+ f.elements.pref.value=/cheap|value|lowest/.test(q)?'Value':/front|closest/.test(q)?'Front':'View';
+ f.requestSubmit()
+}
+function healthMap(){
+ const counts=Array(60).fill(0),blocks=counts.slice(),holds=counts.slice();
+ for(const [arr,source] of [[counts,e.sold],[blocks,e.blocked],[holds,e.held]])for(const k of source)arr[+k.split('-')[0]]++;
+ return '<article class="capacity"><div class="row spread"><h2>Stand occupancy</h2><small>Reserved % · Grey means blocked</small></div>'+['Lower','Upper','VIP'].map((name,t)=>'<h3>'+name+'</h3><div class="heat">'+e.stands.slice(t*20,t*20+20).map(s=>{
+ const i=s.i,n=cnt(i)-blocks[i],pc=n?Math.round(counts[i]/n*100):0;
+ return '<button data-a="breakdown" data-v="'+i+'" style="background:'+(n?'hsl('+(166-pc*1.35)+' 53% '+(17+pc*.15)+'%)':'#303542')+'">'+s.no+'<small>'+(n?pc+'%':'—')+'</small></button>'
+ }).join('')+'</div>').join('')+'</article>'
+}
+function breakdown(i){
+ const tally=arr=>arr.filter(k=>k.startsWith(i+'-')).length;
+ const n=tally(e.sold),b=tally(e.blocked),h=tally(e.held);
+ pop('<h2>Stand '+e.stands[i].no+'</h2><p>Gate '+gate(i)+' · '+esc(e.stands[i].name)+'</p><div class="metrics">'+[['Available',cnt(i)-n-b-h],['Reserved',n],['Held',h],['Blocked',b]].map(([k,v])=>'<article><small>'+k+'</small><strong>'+v+'</strong></article>').join('')+'</div><p>Booking value '+rs(e.records.filter(t=>!t.cancelled&&t.i===i).reduce((s,t)=>s+t.price,0))+'</p>')
+}
+function standEditor(){
+ return '<article><h2>Stand guide</h2><p>Publish confirmed details only. Directions and access notes appear before booking.</p>'+form('guide',stand()+'<div id="guideFields"></div>','Update stand')+'</article>'
+}
+function bindGuide(){
+ const f=$('[data-form=guide]');if(!f)return;
+ const syncFields=()=>{
+  const i=+f.elements.i.value,x=e.stands[i].guide||{};
+  $('#guideFields').innerHTML=input('title','Display name',x.title||'','text','maxlength="65"')+input('directions','Entrance and concourse directions',x.directions||'','text','maxlength="200"')+input('perks','Facilities and package inclusions',x.perks||'','text','maxlength="160"')+input('warning','Sightline warning',x.warning||'','text','maxlength="140"')+check('access','Step-free access',x.access)+check('family','Family section',x.family)+check('food','Near food',x.food)+check('shade','Covered seating',x.shade)
+ };
+ f.elements.i.onchange=syncFields;syncFields()
+}
+function standInfo(s){
+ const g=s.guide;
+ if(!g)return '<small>Access and amenities unconfirmed. Check with the venue.</small>';
+ return '<aside class="guide"><b>'+esc(g.title||s.name)+'</b><p>'+esc(g.directions)+'</p><small>'+esc([g.perks,g.access?'Step-free':'',g.food?'Food nearby':'',g.shade?'Covered':'',g.family?'Family section':''].filter(Boolean).join(' · '))+'</small>'+(g.warning?'<p class="warn">View advisory · '+esc(g.warning)+'</p>':'')+'</aside>'
+}
+function trend(records){
+ const days=Array.from({length:7},(_,j)=>{
+  const start=e.now-(7-j)*86400000;
+  return records.filter(t=>t.at>start&&t.at<=start+86400000).reduce((sum,t)=>sum+t.price,0)
+ });
+ const max=Math.max(1,...days);
+ return '<article class="trend"><h2>Booking value · 7 days</h2><small>Rolling 24-hour periods · excludes cancellations</small><div>'+days.map((v,j)=>'<div><small>'+rs(v)+'</small><i style="height:'+Math.max(2,78*v/max)+'px"></i><small>'+(j===6?'Latest':(6-j)+'d ago')+'</small></div>').join('')+'</div></article>'
+}
+let registerSearch='';
+function searchRegister(){
+ const q=registerSearch.trim().toLowerCase();
+ document.querySelectorAll('.guestLine').forEach(line=>line.style.display=line.textContent.toLowerCase().includes(q)?'':'none')
+}
+document.addEventListener('input',x=>{if(x.target.id==='attendeeFilter'){registerSearch=x.target.value;searchRegister()}});
+function offers(){
+ return '<article><h2>Promotion</h2><p>One active code per event. Applies to seats only.</p>'+form('promo',input('code','Code · clear to disable',e.promo?.code||'','text','maxlength="16" pattern="[A-Za-z0-9]{3,16}"')+input('percent','Discount %',e.promo?.percent||10,'number','min=1 max=90 required'),'Save promotion')+'</article>'
+}
+function offlinePass(t){
+ return api('qr',{order:t.order,ticket:t.id}).then(r=>{
+ if(!/^data:image\/png;base64,/.test(r.image))throw Error('QR unavailable. Use PDF instead.');
+ const artwork='<svg xmlns="http://www.w3.org/2000/svg" width="720" height="960"><rect width="720" height="960" rx="32" fill="#081625"/><g font-family="Arial" fill="white" text-anchor="middle"><text x="360" y="80" font-size="36" fill="#79f4ca">SEATSPHERE</text><text x="360" y="145" font-size="26">'+esc(e.title.slice(0,37))+'</text><text x="360" y="196" font-size="24">'+esc(e.date)+' · '+esc(e.time)+' IST</text><rect x="100" y="225" width="520" height="520" fill="white"/><image x="120" y="245" width="480" height="480" href="'+r.image+'"/><text x="360" y="816" font-size="30">Gate '+gate(t.i)+' · '+label(t.seat)+'</text><text x="360" y="888" font-size="22">Reservation only · No venue entry</text></g></svg>';
+ const img=new Image(),canvas=document.createElement('canvas');canvas.width=720;canvas.height=960;
+ img.onload=()=>{canvas.getContext('2d').drawImage(img,0,0);canvas.toBlob(b=>b?download(b,'SeatSphere-'+t.id+'.png'):note('Use PDF instead'))};
+ img.onerror=()=>note('Use PDF instead');img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(artwork)
+ })
+}
+
 function fanHome(){
- $('#stage').innerHTML='<small>SEATSPHERE / BOX OFFICE</small><h1>Upcoming events</h1><p>Choose an event and see the view from your seat. All times are in IST.</p><a href="/">Explore stadiums ↗</a>';
+ $('#stage').innerHTML='<small>LIVE EVENTS   /   INDIA & WORLDWIDE</small><h1>Find your next match.</h1><p>Choose an event and see the view from your seat. All times are in IST.</p><a href="/">Explore stadiums ↗</a>';
  $('#panel').innerHTML=`<div class="fields"><input id="searchEvents" type="search" aria-label="Search events" placeholder="Search match, venue or city"><select id="sportFilter" aria-label="Event category"><option value="">All categories</option></select></div><div class="row spread"><span id="summary" role="status">Loading events…</span>${btn('refreshEvents','Refresh')}</div><div class="cards" id="upcoming"></div><hr><h2>Recently opened</h2><div class="cards">${Object.entries(saved()).reverse().filter(([k])=>/^[a-f0-9]{32}$/.test(k)).map(([k,v])=>'<article><h2>'+(localStorage['fav'+k]?'★ ':'')+esc(v)+'</h2><div class="row"><a class="btn" href="?id='+k+'">Open event</a><a class="btn" href="?id='+k+'&tab=Inbox">My tickets</a></div></article>').join('')||'<small>Your recent events and tickets will appear here.</small>'}</div>`;
  const query=$('#searchEvents'),filter=$('#sportFilter');
  let events=[],pending=false;
  function draw(){
   const matches=events.filter(x=>(!filter.value||x.category===filter.value)&&[x.title,x.venue,x.category,x.city].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()));
   $('#summary').textContent=matches.length+' upcoming · Updated '+new Date().toLocaleTimeString();
-  $('#upcoming').innerHTML=matches.map(x=>`<article class="listing"><div class="row spread"><b>${new Date(x.date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · ${x.time} IST</b><small>${esc(x.category)}${x.age?' · 18+':''}</small></div><h2>${esc(x.title)}</h2><p>${esc(x.venue)} · ${esc(x.city)}</p><strong>${x.available?'From '+rs(x.price):'Sold out'}</strong><small>${x.available.toLocaleString('en-IN')} seats available</small><div class="row"><a class="btn primary" href="?id=${x.id}">${x.available?'Book tickets':'Join waitlist'}</a><a class="btn" href="/?room=${x.id}">3D preview ↗</a></div></article>`).join('')||'<article><h2>'+(events.length?'No matches':'No upcoming events')+'</h2><p>'+(events.length?'Try another category or search term.':'New events will appear here automatically.')+'</p></article>'
+  $('#upcoming').innerHTML=matches.map(x=>`<article class="listing"><img class="venueShot" loading="lazy" alt="3D venue preview" src="/venues/${encodeURIComponent(x.stadium)}.webp">${matchBadge(x)}<div class="row spread"><b>${new Date(x.date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · ${x.time} IST</b><small>${esc(x.category)}${x.age?' · 18+':''}</small></div><h2>${esc(x.title)}</h2><p>${esc(x.venue)} · ${esc(x.city)}</p><strong>${x.available?'From '+rs(x.price):'Sold out'}</strong><small>${x.available.toLocaleString('en-IN')} seats available</small><div class="row"><a class="btn primary" href="?id=${x.id}">${x.available?'Book tickets':'Join waitlist'}</a><a class="btn" href="/?room=${x.id}">3D preview ↗</a></div></article>`).join('')||'<article><h2>'+(events.length?'No matches':'No upcoming events')+'</h2><p>'+(events.length?'Try another category or search term.':'New events will appear here automatically.')+'</p></article>';countdown()
  }
  async function refresh(){
   if(document.hidden||pending)return;
@@ -127,7 +208,7 @@ async function websiteOrders(cancel){
 function venuePicker(list,group,f){
  const button=$('#venueButton');
  const drawing=s=>`<svg aria-hidden="true" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><g transform="rotate(-14 28 28)"><ellipse cx="28" cy="22" rx="21" ry="10"/><ellipse cx="28" cy="22" rx="14" ry="6"/><path d="M7 22l4 13c4 11 30 11 34 0l4-13M10 29c5 11 32 11 36 0M15 31l2 8m22-8-2 8M28 33v9"/>${s.sport==='football'?'<path d="M12 18q15-27 32 0"/>':'<path d="M21 23l12-2"/>'}</g></svg>`;
- const row=s=>`<span class="arenaIcon ${s.sport==='football'?'blue':''}">${drawing(s)}</span><span class="arenaText"><strong>${esc(s.name)}</strong><small>${esc(s.city)} · ${esc(s.country)} · ${s.cap.toLocaleString('en-IN')} seats</small><em>${esc(group(s))}</em></span>`;
+ const row=s=>`<img class="arenaThumb" width="62" height="46" alt="" loading="lazy" src="/venues/${encodeURIComponent(s.id)}.webp"><span class="arenaText"><strong>${esc(s.name)}</strong><small>${esc(s.city)} · ${esc(s.country)} · ${s.cap.toLocaleString('en-IN')} seats</small><em>${esc(group(s))}</em></span>`;
  function choose(s){f.stadium.value=s.id;f.category.value=group(s);button.innerHTML=row(s)+'<span aria-hidden="true">⌄</span>'}
  choose(list[0]);
  button.onclick=()=>{
@@ -156,7 +237,7 @@ function venuePicker(list,group,f){
 async function home(){
  if(!studio)return fanHome();
  const owned=await api('owned');
- $('#stage').innerHTML='<small>SEATSPHERE / ADMIN</small><h1>Event management</h1><p>New events appear on the public homepage automatically. Enter times in IST.</p><a href="/">Explore all stadiums ↗</a>';
+ $('#stage').innerHTML='<small>ORGANIZER WORKSPACE</small><h1>Event management</h1><p>New events appear on the public homepage automatically. Enter times in IST.</p><a href="/">Explore all stadiums ↗</a>';
  const list=await(await fetch('/api/stadiums')).json();const group=x=>categories().find(r=>r[0].toLowerCase()===x.name.toLowerCase())?.[1]||x.sport;
  $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create','<span style="color:var(--dim);font-size:14px">VENUE</span><input type="hidden" name="stadium"><button type="button" aria-haspopup="dialog" id="venueButton"></button>'+input('category','Event category','','text','required maxlength=60')+details(),'Create & publish')}</article><article><h2>All events</h2><p>Open an event to manage tickets, revenue and attendance. Published events close at start time. New events stay on file for seven days after the event.</p>${Object.entries(owned).map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}</article></div>`
  const f=$('form').elements;
@@ -164,16 +245,16 @@ async function home(){
 }
 const busy=()=>new Set([...e.held,...e.blocked,...e.sold]);
 function map(){
- const used=busy();
- return ['Lower','Upper','VIP suites'].map((tier,i)=>{
+ const used=busy(),all=e.stands.flatMap(s=>s.rowPrices),min=Math.min(...all),span=Math.max(...all)-min||1;
+ return '<div class="scale"><small>Lower price</small><i></i><small>Higher price</small></div>'+['Lower','Upper','VIP suites'].map((tier,i)=>{
   const stands=e.stands.slice(i*20,i*20+20);
   let low=Infinity;
   const buttons=stands.map(s=>{
    const cols=s.t===2?8:14;
-   let free=0;
-   for(let r=0;r<s.rowPrices.length;r++)for(let c=0;c<cols;c++)if(!used.has([s.i,r,c].join('-'))){free++;low=Math.min(low,s.rowPrices[r])}
+   let free=0,from=Infinity;
+   for(let r=0;r<s.rowPrices.length;r++)for(let c=0;c<cols;c++)if(!used.has([s.i,r,c].join('-'))){free++;from=Math.min(from,s.rowPrices[r]);low=Math.min(low,s.rowPrices[r])}
    const text=free?free+' left':'Full';
-   return `<button type="button" data-a="stand" data-v="${s.i}" class="${free?'':'fullStand'}" title="${tier} ${s.no} · ${text}" aria-label="${tier} ${s.no}, ${text}">${s.no}<small>${text}</small></button>`
+   return `<button type="button" style="--heat:${free?169-135*(from-min)/span:0}" data-a="stand" data-v="${s.i}" class="${free?'':'fullStand'}" title="${tier} ${s.no} · ${text}" aria-label="${tier} ${s.no}, ${text}">${s.no}<small>${free?rs(from):text}</small><small>${free?text:""}</small></button>`
   }).join('');
   return `<div class="tierGroup"><div class="row spread"><b>${tier}</b><small>${Number.isFinite(low)?'From '+rs(low):'Sold out'}</small></div><div class="map">${buttons}</div></div>`
  }).join('')
@@ -187,7 +268,7 @@ function grid(i){
   const open=first&&free;if(open)first=false;
   return `<details ${open?'open':''}><summary>Row ${r+1} · ${rs(p)} <small>${free} left</small></summary><div class="seatTiles">${keys.map((k,c)=>`<label><input type="checkbox" name="seat" aria-label="Row ${r+1}, seat ${c+1}" value="${k}" ${used.has(k)?'disabled':''}><span>${c+1}</span></label>`).join('')}</div></details>`
  }).join('');
- pop(`<h2>Stand ${s.no}</h2><p>${esc(s.name)} · Gate ${gate(i)}<br>Choose up to 8 seats. Grey seats are unavailable.</p><div class="row">${view(i+'-0-0')}${btn('wait','Join waitlist',i)}</div><form data-form="manual">${rows}<div class="seatSummary"><b aria-live="polite">Select seats</b><button class="primary" disabled>Hold for 5 min</button></div></form>`);
+ pop(`<h2>Stand ${s.no}</h2>${standInfo(s)}<p>${esc(s.name)} · Gate ${gate(i)}<br>Choose up to 8 seats. Grey seats are unavailable.</p><div class="row">${view(i+'-0-0')}${btn('wait','Join waitlist',i)}</div><form data-form="manual">${rows}<div class="seatSummary"><b aria-live="polite">Select seats</b><button class="primary" disabled>Hold for 5 min</button></div></form>`);
  const f=$('[data-form=manual]');
  f.onchange=ev=>{
   const items=new FormData(f).getAll('seat');
@@ -201,24 +282,24 @@ function grid(i){
 function recommend(d){
  const n=+d.count,max=+d.max,used=busy();let best=null;
  for(const s of e.stands){
- if(d.vip&&s.t!==2||d.shade&&s.t===0||d.access&&s.t!==0||d.family&&s.p%3!==0||d.food&&s.p%5>1)continue;
+ if(d.vip&&s.t!==2||['shade','access','family','food'].some(k=>d[k]&&!s.guide?.[k])||d.clear&&s.guide?.warning)continue;
  const width=s.t===2?8:14;
  s.rowPrices.forEach((p,r)=>{
- if(p*n>max||d.access&&r!==0)return;
+ if(p*n>max)return;
  for(let j=0;j<=width-n;j++){
  const seats=Array.from({length:n},(_,c)=>[s.i,r,j+c].join('-'));if(seats.some(x=>used.has(x)))continue;
- const score=100-s.z*9-(s.t===1?14:0)-r-Math.round(Math.abs(j+n/2-width/2));
+ const score=100-(s.guide?.warning?25:0)-s.z*9-(s.t===1?14:0)-r-Math.round(Math.abs(j+n/2-width/2));
  const rank=d.pref==='Value'?-p+score/1000:d.pref==='Front'?score-r*30-(s.t?50:0):score;
  if(!best||rank>best.rank)best={rank,seats,score,p}
  }
  })
  }
- if(!best)$('#choice').replaceChildren();if(!best)return note('No matching group. Raise the budget or relax filters.');
+ if(!best)$('#choice').replaceChildren();if(!best)return note('No match. Check the budget or remove unconfirmed facility filters.');
  const k=best.seats[0];
- $('#choice').innerHTML=`<hr><b>View score ${best.score}/100</b><h2>${label(k)}${n>1?' – '+(+k.split('-')[2]+n):''}</h2><p>${n} together · ${rs(best.p*n)} · Based on tier, angle and row. ${best.score<78?'Possible restricted angle. Check the 3D view.':''}</p><div class="row">${btn('hold','Hold for 5 min',best.seats.join(','),'primary')}${view(k,'Preview seat')}</div>`
+ $('#choice').innerHTML=`<hr>${standInfo(e.stands[+k.split("-")[0]])}<b>View score ${best.score}/100</b><h2>${label(k)}${n>1?' – '+(+k.split('-')[2]+n):''}</h2><p>${n} together · ${rs(best.p*n)} · Based on tier, angle and row. ${best.score<78?'Possible restricted angle. Check the 3D view.':''}</p><div class="row">${btn('hold','Hold for 5 min',best.seats.join(','),'primary')}${view(k,'Preview seat')}</div>`
 }
 function book(){
- return `<div class="cols"><article><h2>Find adjacent seats</h2>${form('recommend',`<div class="fields">${input('count','People',2,'number','required min=1 max=8')}${input('max','Group budget · ₹',6000,'number','required min=0')}</div>`+select('pref','Prioritize',['View','Front','Value'].map(t=>[t,t]))+check('vip','VIP only')+check('shade','Covered / shaded')+check('family','Family section')+check('food','Near food')+check('access','Step-free seating')+'<small>Illustrative facility and shade zones. Confirm access with the venue.</small>','Find best seats')}<div id="choice"></div></article><article><h2>Availability</h2><p>Choose a stand to select seats or join the waitlist.</p><div id="availability"></div><div class="row">${view()}</div>${e.waiting?btn('leave','Leave waitlist'):''}</article></div>`
+ return `<div class="cols"><article><h2>Find your seats</h2><label>Describe your group<input id="ask" placeholder="4 seats under ₹6000 near the front"></label><div class="row">${btn("ask","Match my request")}</div><hr>${form('recommend',`<div class="fields">${input('count','People',2,'number','required min=1 max=8')}${input('max','Group budget · ₹',6000,'number','required min=0')}</div>`+select('pref','Prioritize',['View','Front','Value'].map(t=>[t,t]))+check('vip','VIP only')+check('shade','Covered / shaded')+check('family','Family section')+check('food','Near food')+check('access','Step-free stand')+check('clear','Exclude flagged views')+'<small>Facility filters use organizer listings only. Confirm individual accessibility with the venue.</small>','Find best seats')}<div id="choice"></div></article><article><h2>Availability</h2><p>Choose a stand to select seats or join the waitlist.</p><div id="availability"></div><div class="row">${view()}</div>${e.waiting?btn('leave','Leave waitlist'):''}</article></div>`
 }
 function checkout(){
  const h=e.own;if(!h)return note('No active hold');
@@ -235,11 +316,11 @@ function checkout(){
  <div class="row spread"><span>${h.seats.length} ${h.seats.length===1?'seat':'seats'}</span><b>${rs(h.prices.reduce((s,p)=>s+p,0))}</b></div>
  <div class="row spread"><span>Extras</span><b id="extras"></b></div>
  <div class="row spread"><span>Booking fees</span><b>₹0</b></div>
- <div class="row spread valueLine"><span>Booking value</span><strong id="total"></strong></div>
+ <label>Promo code<input name="coupon" maxlength="16" autocomplete="off"></label><input type="hidden" name="rate" value="0"><div class="row spread">${btn("quote","Apply code")}<b id="saving"></b></div><div class="row spread valueLine"><span>Booking value</span><strong id="total"></strong></div>
  <div class="scopeNotice">No payment will be collected. This reservation is for planning only and does not grant venue entry or services.</div>
  ${submit('Confirm reservation')}${btn('release','Release seats')}
  <small>Your tickets include a QR code per seat and a downloadable PDF. Extras are listed on the first ticket.</small></article></form>`;
- ticketDelivery.mount($('#ticketAddress'));order=h.order;const f=$('[data-form=buy]');f.onchange=()=>{const d=Object.fromEntries(new FormData(f)),extra=(d.food?150:0)+(d.park?100:0),total=d.comp?0:h.prices.reduce((s,p)=>s+p,0)+extra;$('#extras').textContent=rs(extra);$('#total').textContent=rs(total)+(d.method==='Split'?' · ₹'+(total/h.seats.length).toFixed(2)+' each':'')};f.onchange();tick()
+ ticketDelivery.mount($('#ticketAddress'));order=h.order;const f=$('[data-form=buy]');f.elements.coupon.oninput=()=>{f.elements.rate.value=0;f.onchange()};f.onchange=()=>{const d=Object.fromEntries(new FormData(f)),extra=(d.food?150:0)+(d.park?100:0),total=d.comp?0:h.prices.reduce((s,p)=>s+Math.round(p*(100-Number(d.rate))/100),0)+extra;$('#saving').textContent=+d.rate?d.rate+'% off seats':'';$('#extras').textContent=rs(extra);$('#total').textContent=rs(total)+(d.method==='Split'?' · ₹'+(total/h.seats.length).toFixed(2)+' each':'')};f.onchange();tick()
 }
 function eventDate(d){return new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
 function inbox(){
@@ -249,25 +330,25 @@ function inbox(){
  <h2>${esc(t.name)}</h2><small>${esc(e.title)} · ${eventDate(e.date)}</small>
  <div class="stub">${[['Stand',t.no],['Row',t.r+1],['Seat',t.c+1],['Gate',gate(t.i)]].map(([name,value])=>`<div><small>${name}</small><strong>${value}</strong></div>`).join('')}</div>
  <div class="row spread"><span>${t.extra==='Admission'?'Seat reservation':esc(t.extra)}</span><b>${rs(t.price)}</b></div>
- ${t.cancelled?'':`<div class="row">${btn('qr','Show QR',t.id,'primary')}${btn('pdf','PDF',t.order)}${btn('route','Directions',t.id)}${view(t.seat,'Seat view')}${btn('calendar','Calendar')}${e.mailReady?btn('mail','Email',t.order):''}</div><small>No charge · Not valid for venue entry</small>${!t.entry?`<details><summary>Manage ticket</summary>${!e.age?btn('transfer','Transfer ticket',t.id):''} ${btn('cancel','Cancel reservation',t.id)}</details>`:''}`}</article>`).join('')+'</div>'+(e.mine.length?'':'<article><h2>No tickets yet</h2><p>Your reservations will appear here.</p>'+btn('tab','Find seats','Book','primary')+'</article>')
+ ${t.cancelled?'':`<div class="row">${btn('qr','Show QR',t.id,'primary')}${btn('pdf','PDF',t.order)}${btn('offline','Save offline',t.id)}${btn('route','Directions',t.id)}${view(t.seat,'Seat view')}${btn('calendar','Calendar')}${e.mailReady?btn('mail','Email',t.order):''}</div><small>No charge · Not valid for venue entry</small>${!t.entry?`<details><summary>Manage ticket</summary>${!e.age?btn('transfer','Transfer ticket',t.id):''} ${btn('cancel','Cancel reservation',t.id)}</details>`:''}`}</article>`).join('')+'</div>'+(e.mine.length?'':'<article><h2>No tickets yet</h2><p>Your reservations will appear here.</p>'+btn('tab','Find seats','Book','primary')+'</article>')
 }
 
 function stats(){
  const a=e.records.filter(t=>!t.cancelled),sum=x=>x.reduce((s,t)=>s+t.price,0),cap=6080-e.blocked.length,total=sum(a);
  const metrics=[['Booking value',rs(total)],['Seats reserved',a.length],['Checked in',a.filter(t=>t.entry).length],['Occupancy',(100*a.length/Math.max(1,cap)).toFixed(2)+'%'],['Available',(cap-a.length-e.held.length).toLocaleString('en-IN')],['Held',e.held.length],['VIP',a.filter(t=>t.i>=40).length],['Cancelled value',rs(sum(e.records.filter(t=>t.cancelled)))]];
  return `<div class="metrics">${metrics.map(([k,v])=>`<article><small>${k}</small><strong>${v}</strong></article>`).join('')}</div>
- <div class="cols reportPair">
+ ${trend(a)}${healthMap()}<div class="cols reportPair">
  <article><h2>Value by tier</h2><small>${cap.toLocaleString('en-IN')} seats · ${e.queue} waiting · ${e.records.length-a.length} cancelled</small>
  ${['Lower','Upper','VIP'].map((k,i)=>{const seats=a.filter(t=>Math.floor(t.i/20)===i),v=sum(seats);return `<div class="tierRow"><span>${k}</span><small>${seats.length} reserved</small><b>${rs(v)}</b></div><div class="track"><div class="bar" style="width:${100*v/Math.max(1,total)}%;background:${['#69edc1','#88bffe','#ffcc6a'][i]}"></div></div>`}).join('')}
  <div class="periods">${[1,7,30].map(n=>`<div><small>${n===1?'Last 24 hours':'Last '+n+' days'}</small><b>${rs(sum(a.filter(t=>e.now-t.at<n*86400000)))}</b></div>`).join('')}</div></article>
  <article><h2>Gate activity</h2><table><thead><tr><th>Gate</th><th>Checked in</th><th>Last minute</th></tr></thead><tbody>${[1,2,3,4].map(g=>{const arrivals=a.filter(t=>gate(t.i)===g&&t.entry);return `<tr><td><span>0${g}</span></td><td>${arrivals.length}</td><td>${arrivals.filter(t=>t.entry>e.now-60000).length}</td></tr>`}).join('')}</tbody></table>
  <div class="reportActions">${btn('csv','Export CSV')} ${btn('print','Print / PDF')}</div></article></div>
- <article><div class="registerTitle"><h2>Attendee register</h2><small>${e.records.length} ${e.records.length===1?'record':'records'}</small></div>
+ <article><div class="registerTitle"><h2>Attendee register</h2><input type="search" id="attendeeFilter" placeholder="Name, order or stand" value="${esc(registerSearch)}" aria-label="Search attendees"><small>${e.records.length} ${e.records.length===1?'record':'records'}</small></div>
  ${e.records.slice().reverse().map(t=>`<div class="guestLine"><div><strong>${esc(t.name)}</strong><small>${esc(t.order)} · ${t.verified?'Age declared':'No declaration'}</small></div><div>${label(t.seat)}<small>${rs(t.price)}</small></div><span class="passState ${t.cancelled?'voided':''}">${t.cancelled?'Cancelled':t.entry?'Entered':'Confirmed'}</span><div>${!t.entry&&!t.cancelled?btn('cancel','Cancel',t.id):''}</div></div>`).join('')||`<div class="emptyRegister"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM15 5v4m0 2v2m0 2v4"/></svg><div><b>No bookings yet</b><small>Names, seats and check-in status will appear here after the first booking.</small></div></div>`}</article>
  <article><h2>Activity log</h2>${e.log.map(l=>`<div class="logLine"><small>${new Date(l.at).toLocaleTimeString()}</small>${esc(l.msg)}</div>`).join('')||'<small>No recent activity.</small>'}</article>`
 }
 
-function settings(){return `<div class="cols"><article><h2>Event controls</h2><div class="row"><b>${e.published?'Public listing':'Unlisted'}</b>${btn('publish',e.published?'Unlist event':'Publish to homepage')}</div><small>Unlisting keeps direct links working. Past events are hidden automatically.</small><hr>${form('edit',details(e)+input('notice','Public announcement',e.notice,'text','maxlength=120'),'Update event')}<small>Only announcements can change during active reservations.</small><hr>${btn('gateKey','Revoke gate link')} ${btn('delete','Delete event')}</article><article><h2>Price editor</h2>${form('price',stand()+input('row','Row · 0 for entire stand',0,'number','required min=0 max=10')+input('price','Price in ₹',1500,'number','required min=0 max=100000'),'Apply price')}<small>Existing holds retain the original price.</small><hr><h2>Block or reopen</h2>${form('block',stand()+`<div class="fields">${input('row','Row',1,'number')}${input('seat','Seat',1,'number')}</div>`,'Toggle availability')}${e.blocked.map(label).join(', ')}</article></div>`}
+function settings(){return offers()+standEditor()+`<div class="cols"><article><h2>Event controls</h2><div class="row"><b>${e.published?'Public listing':'Unlisted'}</b>${btn('publish',e.published?'Unlist event':'Publish to homepage')}</div><small>Unlisting keeps direct links working. Past events are hidden automatically.</small><hr>${form('edit',details(e)+input('notice','Public announcement',e.notice,'text','maxlength=120'),'Update event')}<small>Only announcements can change during active reservations.</small><hr>${btn('gateKey','Revoke gate link')} ${btn('delete','Delete event')}</article><article><h2>Price editor</h2>${form('price',stand()+input('row','Row · 0 for entire stand',0,'number','required min=0 max=10')+input('price','Price in ₹',1500,'number','required min=0 max=100000'),'Apply price')}<small>Existing holds retain the original price.</small><hr><h2>Block or reopen</h2>${form('block',stand()+`<div class="fields">${input('row','Row',1,'number')}${input('seat','Seat',1,'number')}</div>`,'Toggle availability')}${e.blocked.map(label).join(', ')}</article></div>`}
 function scanner(){
  return `<article class="scanBox"><h2>Ticket scanner</h2><p>Select the gate. Scanning a valid ticket checks the guest in immediately.</p>
  ${select('gate','Current gate',[1,2,3,4].map(g=>[g,'Gate '+g]))}
@@ -337,7 +418,7 @@ window.addEventListener('pagehide',()=>stop());
 function stop(){stream?.getTracks().forEach(t=>t.stop());stream=null;if($('video')){$('video').hidden=true;$('[data-a=camera]').textContent='Use camera'}}
 function route(t){
  const g=gate(t.i),x=50+100*(g-1),end=80+(t.i%5)*60,y=136-t.r*5;
- pop(`<h2>Gate ${g} → ${t.no}</h2><p>Illustrative map only. Follow venue signs for access and safety.</p><svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#0a1723"/><rect x="40" y="12" width="320" height="52" rx="15" fill="#17523c"/><g text-anchor="middle" fill="white"><text x="200" y="44">PITCH</text>${[0,1,2,3,4].map(j=>`<rect x="${55+j*60}" y="78" width="50" height="74" fill="#30495f"/>`).join('')}<path id="path" d="M${x} 254V190H${end}V${y}" stroke="#63f5c0" stroke-width="5" fill="none"/><circle cx="${end}" cy="${y}" r="8" fill="#ffd076"/><text x="${x}" y="280">Gate ${g}</text></g></svg><p>Parking → Gate ${g} → ${t.i>=20?'Lift':'Concourse'} → ${label(t.seat)}</p><small>Example concourse · Food and toilets near A · First aid and exits near B · Water and merchandise near C</small><div class="row">${view(t.seat+'&walk=1','Take me to my seat')}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.venue)}">Maps</a></div>`)
+ pop(`<h2>Gate ${g} → ${t.no}</h2>${standInfo(e.stands[t.i])}<p>Illustrative map only. Follow venue signs for access and safety.</p><svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#0a1723"/><rect x="40" y="12" width="320" height="52" rx="15" fill="#17523c"/><g text-anchor="middle" fill="white"><text x="200" y="44">PITCH</text>${[0,1,2,3,4].map(j=>`<rect x="${55+j*60}" y="78" width="50" height="74" fill="#30495f"/>`).join('')}<path id="path" d="M${x} 254V190H${end}V${y}" stroke="#63f5c0" stroke-width="5" fill="none"/><circle cx="${end}" cy="${y}" r="8" fill="#ffd076"/><text x="${x}" y="280">Gate ${g}</text></g></svg><p>Parking → Gate ${g} → ${t.i>=20?'Lift':'Concourse'} → ${label(t.seat)}</p><small>Example concourse · Food and toilets near A · First aid and exits near B · Water and merchandise near C</small><div class="row">${view(t.seat+'&walk=1','Take me to my seat')}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.venue)}">Maps</a></div>`)
 }
 const hi=localStorage.ssLang==='hi',tr=k=>hi?({Book:'सीट चुनें',Inbox:'टिकट',Dashboard:'बिक्री',Manage:'प्रबंधन',Gate:'प्रवेश'}[k]||k):k;
 $('#language').textContent=hi?'English':'हिन्दी';
@@ -345,7 +426,7 @@ $('#language').onclick=()=>{localStorage.ssLang=hi?'en':'hi';location.reload()};
 function live(){
  $('#live').innerHTML=[e.notice,e.alert?'Seats released in your waitlisted stand. Check availability.':''].filter(Boolean).map(s=>'<div class="alert">'+esc(s)+'</div>').join('');
  if(!gateMode&&e.own&&tab!=='Checkout')$('#live').innerHTML+=btn('resume','Resume checkout','', 'primary');
- if($('#stats'))$('#stats').innerHTML=stats();
+ if($('#stats')){const box=$('#stats'),stamp=JSON.stringify([e.records,e.held,e.blocked,e.queue,e.log,Math.floor(e.now/30000)]);if(box.stamp!==stamp&&!box.contains(document.activeElement)){box.innerHTML=stats();box.stamp=stamp;searchRegister()}}
  const board=$('#availability');
  if(board){
   const stamp=JSON.stringify([e.sold,e.held,e.blocked,e.stands.map(s=>s.rowPrices)]);
@@ -363,7 +444,7 @@ function render(){
  $('#stage').innerHTML=`<small>${gateMode?'GATE OPERATIONS':e.admin?'EVENT MANAGEMENT':'SEATSPHERE'} / ${esc(e.category)}</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${eventDate(e.date)} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Share event')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
  $('nav').innerHTML=tabs.map(k=>btn('tab',tr(k),k,k===tab?'active':'')).join('');
  if(tab==='Checkout'&&e.own)checkout();else $('#panel').innerHTML=({Book:book,Inbox:inbox,Dashboard:()=>'<div id="stats"></div>',Sheets:sheets,Gate:scanner,Manage:settings}[tab]||book)();
- live()
+ bindGuide();live()
 }
 let seq=0;
 async function sync(){const n=++seq,x=await api('view');if(n!==seq)return false;e=x;if(e.admin&&e.sheet?.pairs?.length)localStorage.ssCategories=JSON.stringify(e.sheet.pairs);clock=e.now-Date.now();return true}
@@ -383,6 +464,15 @@ async function hold(seats,fromMap=false){
 }
 async function mail(order){await api('mail',{order});note('Email accepted by provider')}
 async function action(a,v){
+ if(a==='breakdown')return breakdown(+v);
+ if(a==='ask')return askSeats();
+ if(a==='quote'){
+ const f=$('[data-form=buy]'),code=f.elements.coupon.value.trim();
+ const q=await api('quote',{coupon:code});
+ if(code!==f.elements.coupon.value.trim())return;
+ f.elements.rate.value=q.discount;f.onchange();note(q.discount+'% applied');return
+ }
+ if(a==='offline')return offlinePass(e.mine.find(t=>t.id===v));
  if(a==='senderConnect')return connectSender();
  if(a==='senderRefresh')return senderSettings();
  if(a==='senderOff'&&confirm('Stop email delivery?')){await ownerRequest('delivery',{action:'stop'});return senderSettings()}
@@ -424,8 +514,9 @@ async function send(f){
  if(a==='create'){d.time=d.time.slice(0,5);const r=await api(a,d);location.href='?id='+r.id+'&tab=Dashboard';return}
  if(a==='recommend'){recommend(d);if($('#choice')?.children.length)$('#choice').scrollIntoView({block:'nearest'});return}
  if(a==='manual')return hold(data.getAll('seat'));
- if(a==='buy'){const r=await change(a,{...d,names:data.getAll('guest'),order,gmailCredential:ticketDelivery.credential()},'Inbox');$('#panel').scrollIntoView({block:'start'});note('Reservation saved · '+ticketDelivery.message(r.emailStatus));return}
+ if(a==='buy'){if(d.coupon&&!+d.rate)return note('Apply your code or clear the field');const r=await change(a,{...d,names:data.getAll('guest'),order,gmailCredential:ticketDelivery.credential()},'Inbox');$('#panel').scrollIntoView({block:'start'});note('Reservation saved · '+ticketDelivery.message(r.emailStatus));return}
  if(a==='scan')return scan(d.code);
+ if(a==='promo'||a==='guide')await change(a,d);
  if(a==='price')await change(a,{i:+d.i,r:d.row-1,price:+d.price});
  if(a==='block')await change(a,{seat:[d.i,d.row-1,d.seat-1].join('-')});
  if(a==='edit')await change(a,d);
