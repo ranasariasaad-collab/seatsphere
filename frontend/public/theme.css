@@ -483,3 +483,15 @@ body .homeNav a.eventLink:hover,body .homeNav a.eventLink:focus-visible,body.fan
 body .homeNav a.eventLink:before,body.fans header a[href="/events"]:before{content:'';width:17px;height:17px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v2m0 4v2m0 4v2'/%3E%3C/svg%3E") center/contain no-repeat}
 @media(max-width:620px){body .homeNav a.eventLink,body.fans header a[href="/events"]{font-size:12px;padding:0 10px;gap:5px;min-height:34px}}
 @media(max-width:360px){body .homeNav a.eventLink:before{display:none}body .homeNav a.eventLink{padding:0 8px}}
+.practiceCheck{margin:16px 0;padding:14px;border-radius:14px;border:1px solid #8c9ab750;background:#8298b812;color:inherit;font-size:14px}
+.practiceCheck span{display:inline-block;border-radius:6px;background:#ffdf98;color:#422b06;font-size:11px;font-weight:800;padding:3px 7px;margin-left:5px}
+.practiceCheck p,.practiceCheck small{font-size:13px;line-height:1.5;margin:9px 0}
+.practiceCheck .challenge>div{display:flex;gap:10px;align-items:center}
+.practiceCheck input{margin:0;min-width:0;width:100%}
+.practiceCheck button{background:#182b43!important;color:#fff!important;border:1px solid #5c7290!important;padding:9px 12px;border-radius:10px;min-height:42px}
+.practiceCheck [role=status]:not(:empty){margin-top:10px;font-size:13px;font-weight:800}
+.practiceCheck [hidden]{display:none!important}
+
+.pw:has(.togglePassword) input{padding-right:74px}
+#authForm .togglePassword{position:absolute;right:0;top:0;bottom:0;width:68px;font-size:13px;color:#ffda86;font-weight:800;background:none;border:0;padding:0}
+#reveal[aria-pressed=true]{color:var(--lime)}

@@ -204,6 +204,7 @@ async function selectSec(i,target){
 }
 
 function backAll(){
+ if(inPicker){tellEvent('back');return}
  if(!modal.hidden)return;
  seatRequest++;document.body.classList.remove('approaching','checking');
  if(locator){locator.destroy();locator=null}
@@ -428,9 +429,9 @@ async function googleButton(token,done){
       form.previousElementSibling.textContent='Google verified '+j.email+'. Choose a new Seatzo password. This links Google, keeps your tickets and signs out other sessions. Never enter your Google password.';
       form.innerHTML='<label>New Seatzo password<input id="newPass" type="password" autocomplete="new-password" required minlength="10" placeholder="At least 10 characters"></label><label>Confirm new password<input id="confirmPass" type="password" required autocomplete="new-password"></label><p id="er" role="alert"></p><button class="cta">Reset and link Google</button>';
       form.onsubmit=evt=>{evt.preventDefault();const pwd=$('#newPass').value;if(pwd!==$('#confirmPass').value){$('#er').textContent='Passwords do not match.';return}finish(credential,undefined,pwd)};
-      $('#newPass').focus()
+      passwordSwitch($('#newPass'));passwordSwitch($('#confirmPass'));$('#newPass').focus()
      };
-     $('#linkPassword').focus();return
+     passwordSwitch($('#linkPassword'));$('#linkPassword').focus();return
     }
     T=j.token;try{localStorage.setItem('t',T)}catch{}S.user=j.user;acct();dismiss();if(done)done()
    }catch(e){if(active())$('#er').textContent=e.message}
@@ -440,6 +441,16 @@ async function googleButton(token,done){
  }catch{if(active())$('#er').textContent='Google sign-in could not load. Use email instead.'}
 }
 
+function passwordSwitch(input){
+ const wrap=document.createElement('span'),toggle=document.createElement('button');
+ wrap.className='pw';input.replaceWith(wrap);wrap.append(input,toggle);
+ toggle.type='button';toggle.className='togglePassword';toggle.textContent='Show';
+ toggle.setAttribute('aria-controls',input.id);toggle.setAttribute('aria-pressed','false');
+ toggle.onclick=()=>{
+  const reveal=input.type==='password';input.type=reveal?'text':'password';
+  toggle.textContent=reveal?'Hide':'Show';toggle.setAttribute('aria-pressed',String(reveal))
+ }
+}
 let authRequest=0;
 function authForm(mode,done,mobile=false,phone='',hint=''){
  const login=mode==='login',token=++authRequest;
@@ -455,7 +466,7 @@ function authForm(mode,done,mobile=false,phone='',hint=''){
  if(G&&innerWidth>900){try{R.render(sc,cam);hero.style.backgroundImage='linear-gradient(180deg,#040910b8,transparent 35%,#0309120a 50%,#030914f5),url('+cv.toDataURL('image/jpeg',.91)+')'}catch{}}
  const action=(id,fn)=>{const a=$(id);if(a)a.onclick=e=>{e.preventDefault();fn()}};
  action('#sw',()=>authForm('signup',done));action('#so',()=>authForm(mode,done,true));action('#emailLink',()=>authForm(mode,done));
- action('#reveal',()=>{const p=$('#ap');p.type=p.type==='text'?'password':'text';$('#reveal').setAttribute('aria-label',p.type==='text'?'Hide password':'Show password')});
+ action('#reveal',()=>{const p=$('#ap');p.type=p.type==='text'?'password':'text';$('#reveal').setAttribute('aria-pressed',String(p.type==='text'));$('#reveal').setAttribute('aria-label',p.type==='text'?'Hide password':'Show password')});
  const send=async number=>{
  const j=await api('/otp/send',{method:'POST',body:{phone:number}});
  if(token===authRequest&&$('#authForm'))authForm(mode,done,true,j.phone,j.devOtp?'Test code '+j.devOtp+' · No SMS sent.':'This code expires in 5 minutes.')
@@ -472,12 +483,16 @@ function authForm(mode,done,mobile=false,phone='',hint=''){
  }catch(e){er.textContent=e.message}finally{go.disabled=false}
  }
 }
-function checkout(){if(room){location.href='/events?id='+encodeURIComponent(room)+'&seats='+[...S.sel].map(k=>S.sec+'-'+k).join(',');return}if(!S.user)authForm('login',pay);else pay()}
+const inPicker=!!room&&window.parent!==window&&new URLSearchParams(location.search).get('picker')==='1';
+function tellEvent(type,seats){window.parent.postMessage({room,type,seats},location.origin)}
+function checkout(){if(inPicker){tellEvent('checkout',[...S.sel].map(k=>S.sec+'-'+k));return}if(room){location.href='/events?id='+encodeURIComponent(room)+'&seats='+[...S.sel].map(k=>S.sec+'-'+k).join(',');return}if(!S.user)authForm('login',pay);else pay()}
 function pay(){
  const s=S.ev.sections[S.sec],ids=[...S.sel],sum=total();
  mod('Review tickets','<div class="pass"><div class="sport">'+esc(S.st.sport)+' · '+shortDate(S.date)+'</div><h3>'+esc(S.st.name)+'</h3><small>'+s.no+' · '+esc(s.name)+'</small><hr>'+selected().map(x=>'<div class="spread"><span>Row '+(x.r+1)+' · Seat '+(x.c+1)+'</span><b>'+money(x.price)+'</b></div>').join('')+'<hr><div class="spread"><b>Total</b><strong>'+money(sum)+'</strong></div></div><label>Payment preference<select id="pm"><option value="upi">UPI</option><option value="card">Credit / debit card</option><option value="netbanking">Net banking</option><option value="wallet">Wallet</option></select></label><p class="help">No payment will be collected. This reservation does not grant venue entry.</p><p id="er" role="alert"></p><button id="pay" class="cta">Confirm reservation · '+money(sum)+'</button>');
  const emailBox=document.createElement('div');$('#pay').before(emailBox);ticketDelivery.mount(emailBox);
+ const practiceDone=practiceCheck(emailBox.parentElement);$('#pay').before(emailBox.parentElement.querySelector('.practiceCheck'));
  $('#pay').onclick=async()=>{
+ if(!practiceDone())return;
  booking=true;$('#pay').disabled=true;
  try{
  const j=await api('/book',{method:'POST',body:{stadium:S.st.id,date:S.date,sec:S.sec,seats:ids,method:$('#pm').value,simulation:true,quotedTotal:sum,gmailCredential:ticketDelivery.credential()}});
@@ -533,7 +548,14 @@ async function tickets(){
  const link=$('.eventLink');link.textContent='Back to event';link.href='/events?id='+encodeURIComponent(room);
  link.title='Return to event';link.setAttribute('aria-label','Seatzo · Return to event');
  await pickStadium(S.list.find(s=>s.id===show.stadium),show.date);eventLayers();if(show.time>='18:00'&&!night)setLight(true);
- const seat=new URLSearchParams(location.search).get('seat');if(seat&&/^(?:[0-9]|[1-5][0-9])-\d-\d{1,2}$/.test(seat)){const [i,r,c]=seat.split('-').map(Number);if(r<dimOf(i)[0]&&c<dimOf(i)[1])selectSec(i,{r,c})}
+ if(inPicker){
+   const i=Number(new URLSearchParams(location.search).get('stand'));
+   $('#exitView').hidden=true;
+   if(Number.isInteger(i)&&i>=0&&i<S.ev.sections.length){
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{tellEvent('ready');selectSec(i)}))
+   }
+  }
+  const seat=new URLSearchParams(location.search).get('seat');if(!inPicker&&seat&&/^(?:[0-9]|[1-5][0-9])-\d-\d{1,2}$/.test(seat)){const [i,r,c]=seat.split('-').map(Number);if(r<dimOf(i)[0]&&c<dimOf(i)[1])selectSec(i,{r,c})}
  }else await pickStadium(S.list.find(x=>x.id===q)||S.list[0]);frame()}
  catch(e){$('#loading').hidden=true;toast(e.message);console.error(e)}
 })();

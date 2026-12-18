@@ -319,6 +319,44 @@ function map(){
   return `<div class="tierGroup"><div class="row spread"><b>${tier}</b><small>${Number.isFinite(low)?'From '+rs(low):'Sold out'}</small></div><div class="map">${buttons}</div></div>`
  }).join('')
 }
+// Same-origin 3D picker keeps the event and its checkout in the current tab.
+function enterStand(index){
+ const section=e.stands[index];
+ if(!section||document.querySelector('#seatStudio'))return;
+ const panel=document.createElement('dialog'),frame=document.createElement('iframe');
+ panel.id='seatStudio';panel.setAttribute('aria-label','Choose seats in 3D');
+ panel.innerHTML='<div class="studioBar"><button type="button" id="exitStudio">← Event</button><b>Stand '+section.no+'</b><button type="button" id="flatSeats">2D seats</button></div><div class="studioWait" role="status">Opening stand '+section.no+'…</div>';
+ const status=panel.querySelector('.studioWait');
+ frame.title='3D view of stand '+section.no;
+ frame.src='/?room='+encodeURIComponent(id)+'&picker=1&stand='+index;
+ panel.append(frame);document.body.append(panel);
+ let submitting=false;
+ const timer=setTimeout(()=>{if(!status.hidden)status.textContent='Still loading. Choose 2D seats above to continue.'},12000);
+ function leave(){
+  clearTimeout(timer);window.removeEventListener('message',receive);
+  panel.close();panel.remove()
+ }
+ async function receive(ev){
+  if(ev.origin!==location.origin||ev.source!==frame.contentWindow||ev.data?.room!==id)return;
+  if(ev.data.type==='ready'){clearTimeout(timer);status.hidden=true;frame.classList.add('loaded');return}
+  if(ev.data.type==='back'&&!submitting){leave();return}
+  if(ev.data.type!=='checkout'||submitting)return;
+  const {seats}=ev.data;
+  if(!Array.isArray(seats)||!seats.length||seats.length>8||seats.some(k=>typeof k!=='string'||!/^([0-9]|[1-5][0-9])-\d-([0-9]|1[0-3])$/.test(k)))return;
+  submitting=true;status.textContent='Holding your seats…';status.hidden=false;
+  try{
+   await hold(seats);
+   if(tab==='Checkout'&&e.own){leave();return}
+  }catch(err){note(err.message)}
+  finally{submitting=false;status.hidden=true}
+  if(panel.open){leave();grid(index)}
+ }
+ panel.oncancel=ev=>{ev.preventDefault();if(!submitting)leave()};
+ panel.querySelector('#exitStudio').onclick=()=>{if(!submitting)leave()};
+ panel.querySelector('#flatSeats').onclick=()=>{if(!submitting){leave();grid(index)}};
+ window.addEventListener('message',receive);panel.showModal()
+}
+
 function grid(i){
  const used=busy(),s=e.stands[i],cols=i>=40?8:14;
  let first=true;
@@ -361,6 +399,7 @@ function recommend(d){
 function book(){if(!studio&&!gateMode)return fanBook();
  return `<div class="cols"><article><h2>Find your seats</h2><label>Describe your group<input id="ask" placeholder="4 seats under ₹6000 near the front"></label><div class="row">${btn("ask","Match my request")}</div><hr>${form('recommend',`<div class="fields">${input('count','People',2,'number','required min=1 max=8')}${input('max','Group budget · ₹',6000,'number','required min=0')}</div>`+select('pref','Prioritize',['View','Front','Value'].map(t=>[t,t]))+check('vip','VIP only')+check('shade','Covered / shaded')+check('family','Family section')+check('food','Near food')+check('access','Step-free stand')+check('clear','Exclude flagged views')+'<small>Facility filters use organizer listings only. Confirm individual accessibility with the venue.</small>','Find best seats')}<div id="choice"></div></article><article><h2>Availability</h2><p>Choose a stand to select seats or join the waitlist.</p><div id="availability"></div><div class="row">${view()}</div>${e.waiting?btn('leave','Leave waitlist'):''}</article></div>`
 }
+let practiceDone;
 function checkout(){
  const h=e.own;if(!h)return note('No active hold');
  const fields=h.seats.map((k,j)=>input('guest',label(k)+' · '+rs(h.prices[j]),'Guest '+String.fromCharCode(65+j),'text','required maxlength=30')).join('');
@@ -380,6 +419,7 @@ function checkout(){
  <div class="scopeNotice">No payment will be collected. This reservation is for planning only and does not grant venue entry or services.</div>
  ${submit('Confirm reservation')}${btn('release','Release seats')}
  <small>Your tickets include a QR code per seat and a downloadable PDF. Extras are listed on the first ticket.</small></article></form>`;
+ if(!studio)practiceDone=practiceCheck($('#ticketAddress').parentElement);
  ticketDelivery.mount($('#ticketAddress'));order=h.order;const f=$('[data-form=buy]');f.elements.coupon.oninput=()=>{f.elements.rate.value=0;f.onchange()};f.onchange=()=>{const d=Object.fromEntries(new FormData(f)),extra=(d.food?150:0)+(d.park?100:0),total=d.comp?0:h.prices.reduce((s,p)=>s+Math.round(p*(100-Number(d.rate))/100),0)+extra;$('#saving').textContent=+d.rate?d.rate+'% off seats':'';$('#extras').textContent=rs(extra);$('#total').textContent=rs(total)+(d.method==='Split'?' · ₹'+(total/h.seats.length).toFixed(2)+' each':'')};f.onchange();tick()
 }
 function eventDate(d){return new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
@@ -559,7 +599,7 @@ async function action(a,v){
  if(a==='sheetOff'&&confirm('Revoke this connection? Existing sheet records will remain.'))await change(a);
  if(a==='tab'){await sync();tab=v;render();window.scrollTo(0,0)}
  if(a==='resume'){await sync();tab=e.own?'Checkout':'Book';render();if(!e.own)note('This hold expired.')}
- if(a==='stand')grid(+v);
+ if(a==='stand')return studio||gateMode?grid(+v):enterStand(+v);
  if(a==='hold')await hold(v.split(','));
  if(a==='share')share('Fan access',base);
  if(a==='staff')share('Private gate access',base+'&gate=1#gate='+e.gateKey);
@@ -589,7 +629,7 @@ async function send(f){
  if(a==='create'){d.time=d.time.slice(0,5);const r=await api(a,d);location.href='?id='+r.id+'&tab=Dashboard';return}
  if(a==='recommend'){recommend(d);if($('#choice')?.children.length)$('#choice').scrollIntoView({block:'nearest'});return}
  if(a==='manual')return hold(data.getAll('seat'));
- if(a==='buy'){if(d.coupon&&!+d.rate)return note('Apply your code or clear the field');const r=await change(a,{...d,names:data.getAll('guest'),order,gmailCredential:ticketDelivery.credential()},'Inbox');$('#panel').scrollIntoView({block:'start'});note('Reservation saved · '+ticketDelivery.message(r.emailStatus));return}
+ if(a==='buy'){if(!studio&&!practiceDone())return;if(d.coupon&&!+d.rate)return note('Apply your code or clear the field');const r=await change(a,{...d,names:data.getAll('guest'),order,gmailCredential:ticketDelivery.credential()},'Inbox');$('#panel').scrollIntoView({block:'start'});note('Reservation saved · '+ticketDelivery.message(r.emailStatus));return}
  if(a==='scan')return scan(d.code);
  if(a==='promo'||a==='guide')await change(a,d);
  if(a==='price')await change(a,{i:+d.i,r:d.row-1,price:+d.price});
