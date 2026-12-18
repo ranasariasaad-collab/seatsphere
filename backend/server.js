@@ -55,7 +55,11 @@ const sess=u=>({token:jwt.sign({id:u.id,name:u.name,tag:sessionTag(u)},SECRET,{e
 const auth=async(q,s,n)=>{try{q.u=await signedUser((q.headers.authorization||'').slice(7));n()}catch{s.status(401).json({error:'Please log in first'})}};
 const isDup=e=>/CONSTRAINT|23505/.test(e&&e.code||'');
 const A=f=>(rq,rs,n)=>f(rq,rs,n).catch(e=>{if(isDup(e))return rs.status(409).json({error:'Already exists'});console.error(e);rs.status(500).json({error:'Server error. Please try again.'})});
-const shape=r=>({id:r.id,stadiumName:r.stadium_name,addr:r.addr,date:r.event_date,secName:r.sec_name,seats:JSON.parse(r.seats),total:+r.total,method:r.method,last4:r.last4||undefined});
+const {ticketGates}=require('./demo');
+const shape=r=>{
+ const seats=JSON.parse(r.seats);
+ const gates=seats.map(key=>ticketGates({i:Number(r.sec),c:Number(key.split('-')[1])}));
+ return {id:r.id,stadiumName:r.stadium_name,addr:r.addr,date:r.event_date,secName:r.sec_name,seats,gates,total:+r.total,method:r.method,last4:r.last4||undefined}};
 // payment validation only. Card data is NEVER stored. Replace the "SIMULATED GATEWAY" step in /api/book with Razorpay / Stripe / PayU.
 const PM={upi:p=>/^[\w.-]{2,}@[a-z]{2,}$/i.test(p.upi||''),card:p=>/^\d{13,19}$/.test((p.card||'').replace(/\s/g,''))&&/^(0[1-9]|1[0-2])\/\d{2}$/.test(p.exp||'')&&/^\d{3,4}$/.test(p.cvv||''),netbanking:p=>!!p.bank,wallet:p=>!!p.wallet};
 
@@ -149,7 +153,7 @@ app.post('/api/book',auth,A(async(q,s)=>{const{stadium,date,sec,seats,method,pay
  const last4=method==='card'&&q.body.simulation!==true?pay.card.replace(/\s/g,'').slice(-4):null;
  try{await Q('INSERT INTO bookings(id,user_id,stadium,stadium_name,addr,event_date,sec,sec_name,seats,total,method,last4,booked_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,q.u.id,st.id,st.name,st.addr,date,sec,`${sc.no} · ${sc.name}`,JSON.stringify(ids),total,method,last4,new Date().toISOString()])}catch(e){await Q('DELETE FROM seats WHERE booking_id=?',[id]);throw e}
  const emailStatus=await delivery.enqueue(q,'',id,q.u.id);
- s.json({emailStatus,booking:shape({id,stadium_name:st.name,addr:st.addr,event_date:date,sec_name:`${sc.no} · ${sc.name}`,seats:JSON.stringify(ids),total,method,last4})})}));
+ s.json({emailStatus,booking:shape({id,sec,stadium_name:st.name,addr:st.addr,event_date:date,sec_name:`${sc.no} · ${sc.name}`,seats:JSON.stringify(ids),total,method,last4})})}));
 
 // ---------- SEO ----------
 const page=fs.readFileSync(path.join(__dirname,'..','frontend','public','index.html'),'utf8');

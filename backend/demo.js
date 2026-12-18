@@ -121,7 +121,7 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser,delivery})=>{
  let out={};
  if(a==='view'){
  const {title,date,time,venue,stadium,notice,age}=e;
- const summary={published:e.published===true,category:e.category||find(e.stadium).sport,title,date,time,venue,stadium,notice,age,admin,staff,sold,held,blocked:e.blocked,stands,own,mine,now,mailReady,expires:+row.expires,waiting:e.wait.find(w=>w.owner===actor),alert:e.alerts.includes(actor)};
+ const summary={published:e.published===true,category:e.category||find(e.stadium).sport,title,date,time,venue,stadium,notice,age,admin,staff,sold,held,blocked:e.blocked,stands,own,mine:mine.map(t=>({...t,...module.exports.ticketGates(t)})),now,mailReady,expires:+row.expires,waiting:e.wait.find(w=>w.owner===actor),alert:e.alerts.includes(actor)};
  if(admin)Object.assign(summary,{promo:e.promo,sheet:e.sheet,gateKey:e.gate,records:e.tickets.map(({code,owner,invite,...t})=>t),log:e.log,queue:e.wait.length});
  return res.json(summary)
  }
@@ -262,3 +262,4 @@ if(a==='linkQR'){
 
 
 module.exports.ticketsPDF=ticketsPDF;
+module.exports.ticketGates=t=>({entryGate:gate(t.i),exitGate:nearestExitGate(t)});

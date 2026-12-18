@@ -122,6 +122,12 @@ input::placeholder{color:#8292a3;font-weight:500}select{cursor:pointer}option{ba
 .row strong{border:var(--hair);padding:7px;background:#ffffff06;border-radius:8px;font-size:13px}
 #mc .cta{width:100%;margin-top:16px;font-size:15px;min-height:50px}
 #mc #er{color:#ff9e98;font-size:13px;margin:10px 0 0}#er:empty{display:none}
+
+.ticketGates{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 10px}
+.ticketGates>span{display:inline-block;border-radius:7px;padding:5px 8px;font:800 12px/1.4 Manrope,sans-serif;background:#163451;color:#acd7ff;white-space:nowrap}
+.ticketGates>span+span{background:#103e35;color:#8ff3cf}
+
+.row[data-book]>span{min-width:0;overflow-wrap:anywhere}
 .pass{background:linear-gradient(120deg,#203448,#17263b);margin:22px 0 18px;padding:20px;border:var(--hair);border-radius:15px}.pass h3{margin:10px 0 4px}
 hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 0;font-size:13px}
 #modal.auth{display:block;background:#080f19;padding:0;backdrop-filter:none}

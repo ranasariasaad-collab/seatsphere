@@ -488,15 +488,19 @@ function pay(){
  }finally{booking=false;if(dismissAfter){dismiss();toast('Some seats were taken. Review your selection.')}}
  };let dismissAfter=false
 }
+function gateLabels(g){
+ if(!g)return '';
+ return '<span class="ticketGates"><span>Entry gate '+Number(g.entryGate)+'</span><span>Nearest exit gate '+Number(g.exitGate)+'</span></span>'
+}
 function ticket(b,status){
- mod('Your reservation','<div class="pass"><div class="sport">'+shortDate(b.date)+'</div><h3>'+esc(b.stadiumName)+'</h3><small>'+esc(b.addr)+'</small><hr><h4>'+esc(b.secName)+'</h4>'+b.seats.map(x=>{const[r,c]=x.split('-');return '<p>Row '+(+r+1)+' · Seat '+(+c+1)+'</p>'}).join('')+'<hr><div class="spread"><b>'+esc(b.id)+'</b><strong>'+money(b.total)+'</strong></div></div><p class="help">Saved to My tickets. No charge · Not valid for venue entry.</p><button id="ok" class="cta">Done</button>');
+ mod('Your reservation','<div class="pass"><div class="sport">'+shortDate(b.date)+'</div><h3>'+esc(b.stadiumName)+'</h3><small>'+esc(b.addr)+'</small><hr><h4>'+esc(b.secName)+'</h4>'+b.seats.map((x,j)=>{const[r,c]=x.split('-');return '<p>Row '+(+r+1)+' · Seat '+(+c+1)+gateLabels(b.gates?.[j])+'</p>'}).join('')+'<hr><div class="spread"><b>'+esc(b.id)+'</b><strong>'+money(b.total)+'</strong></div></div><p class="help">Saved to My tickets. No charge · Not valid for venue entry.</p><button id="ok" class="cta">Done</button>');
  const file=document.createElement('button');file.className='cta';file.textContent='Download PDF ticket';
  file.onclick=()=>ticketDelivery.download(b.id).catch(err=>toast(err.message));
  $('#ok').before(file);if(status){const note=document.createElement('p');note.textContent=ticketDelivery.message(status);file.before(note)}
  $('#ok').onclick=dismiss
 }
 async function tickets(){
- try{const l=await api('/bookings');mod('My tickets',l.length?l.map((b,i)=>'<button class="row" data-book="'+i+'">'+icon('ticket')+'<span>'+esc(b.stadiumName)+'<small>'+shortDate(b.date)+' · '+esc(b.secName)+' · '+b.seats.length+' seat(s)</small></span><b>'+money(b.total)+'</b>'+icon('right')+'</button>').join(''):'<p class="muted">Your tickets will appear here after you book a seat.</p>');
+ try{const l=await api('/bookings');mod('My tickets',l.length?l.map((b,i)=>'<button class="row" data-book="'+i+'">'+icon('ticket')+'<span>'+esc(b.stadiumName)+'<small>'+shortDate(b.date)+' · '+esc(b.secName)+' · '+b.seats.length+' seat(s)</small>'+b.seats.map((key,j)=>{const [r,c]=key.split('-').map(Number);return '<small>Row '+(r+1)+' · Seat '+(c+1)+'</small>'+gateLabels(b.gates?.[j])}).join('')+'</span><b>'+money(b.total)+'</b>'+icon('right')+'</button>').join(''):'<p class="muted">Your tickets will appear here after you book a seat.</p>');
  mc.onclick=e=>{const b=e.target.closest('[data-book]');if(b)ticket(l[+b.dataset.book])}
  }catch(e){toast(e.message)}
 }

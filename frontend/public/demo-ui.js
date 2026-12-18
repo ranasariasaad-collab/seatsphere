@@ -328,7 +328,8 @@ function inbox(){
  return `<div class="row spread"><h2>My tickets</h2><b>${active.length} active</b></div><p>${e.mailReady?'Send your PDF to your linked Google account.':'Download your PDF to keep a copy on this device.'}</p><div class="cards">`+e.mine.slice().reverse().map(t=>`<article class="ticketCard"><img class="szBrand" src="/seatzo.svg" alt="Seatzo">
  <div class="row spread"><small>ORDER ${esc(t.order.toUpperCase())}</small><span class="passState ${t.cancelled?'voided':''}">${t.cancelled?'Cancelled':t.entry?'Checked in':'Reserved'}</span></div>
  <h2>${esc(t.name)}</h2><small>${esc(e.title)} · ${eventDate(e.date)}</small>
- <div class="stub">${[['Stand',t.no],['Row',t.r+1],['Seat',t.c+1],['Gate',gate(t.i)]].map(([name,value])=>`<div><small>${name}</small><strong>${value}</strong></div>`).join('')}</div>
+ <div class="stub">${[['Stand',t.no],['Row',t.r+1],['Seat',t.c+1]].map(([name,value])=>`<div><small>${name}</small><strong>${value}</strong></div>`).join('')}</div>
+ <div class="ticketGates"><span>Entry gate ${Number(t.entryGate)}</span><span>Nearest exit gate ${Number(t.exitGate)}</span></div>
  <div class="row spread"><span>${t.extra==='Admission'?'Seat reservation':esc(t.extra)}</span><b>${rs(t.price)}</b></div>
  ${t.cancelled?'':`<div class="row">${btn('qr','Show QR',t.id,'primary')}${btn('pdf','PDF',t.order)}${btn('offline','Save offline',t.id)}${btn('route','Directions',t.id)}${view(t.seat,'Seat view')}${btn('calendar','Calendar')}${e.mailReady?btn('mail','Email',t.order):''}</div><small>No charge · Not valid for venue entry</small>${!t.entry?`<details><summary>Manage ticket</summary>${!e.age?btn('transfer','Transfer ticket',t.id):''} ${btn('cancel','Cancel reservation',t.id)}</details>`:''}`}</article>`).join('')+'</div>'+(e.mine.length?'':'<article><h2>No tickets yet</h2><p>Your reservations will appear here.</p>'+btn('tab','Find seats','Book','primary')+'</article>')
 }
@@ -500,7 +501,7 @@ async function action(a,v){
  if(a==='delete'&&confirm('Delete this event and all associated tickets?')){await api(a);const x=saved();delete x[id];localStorage.rooms=JSON.stringify(x);location.href='/admin'}
  const t=e.mine.find(x=>x.id===v);
  if(a==='route')route(t);
- if(a==='qr'){const r=await api('qr',{order:t.order,ticket:v});pop(`<h2>Gate ${gate(t.i)}</h2><p>${label(t.seat)}</p><img alt="Pass QR" src="${r.image}"><p class="scopeNotice">Seatzo check-in only. Not valid for venue entry.</p><small>${t.code}</small>${btn('copy','Copy code',t.code)}`)}
+ if(a==='qr'){const r=await api('qr',{order:t.order,ticket:v});pop(`<h2>Entry gate ${Number(t.entryGate)}</h2><p>Nearest exit gate ${Number(t.exitGate)}</p><p>${label(t.seat)}</p><img alt="Pass QR" src="${r.image}"><p class="scopeNotice">Seatzo check-in only. Not valid for venue entry.</p><small>${t.code}</small>${btn('copy','Copy code',t.code)}`)}
  if(a==='pdf')download(await api('pdf',{order:v}),'Seatzo-'+v+'.pdf');
  if(a==='mail')await mail(v);
  if(a==='calendar')download(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Seatzo//Events//EN\r\nBEGIN:VEVENT\r\nUID:'+id+'@seatzo\r\nDTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z\r\nDTSTART;TZID=Asia/Kolkata:'+e.date.replaceAll('-','')+'T'+e.time.replace(':','')+'00\r\nSUMMARY:'+e.title.replace(/[\\,;]/g,'\\$&')+'\r\nBEGIN:VALARM\r\nTRIGGER:-PT1H\r\nACTION:DISPLAY\r\nDESCRIPTION:Seatzo\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'],{type:'text/calendar'}),'match.ics');
