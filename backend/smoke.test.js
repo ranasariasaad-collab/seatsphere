@@ -5,7 +5,8 @@ const { spawn } = require('node:child_process')
 test('Seatzo serves the split frontend, API and owner sign-in', async t => {
   const port = 44000 + Math.floor(Math.random()*1000)
   const child = spawn(process.execPath, [require.resolve('./server')], {
-    env: {...process.env, PORT:String(port), BASE_URL:'http://localhost:'+port,
+    env: {...process.env, PORT:String(port), BASE_URL:'', RENDER_EXTERNAL_URL:'https://seatzo.example',
+      GOOGLE_CLIENT_ID:'seatzo-test.apps.googleusercontent.com',
       NODE_ENV:'test', DATABASE_URL:'', DB_FILE:':memory:', RESEND_API_KEY:'', SMS_PROVIDER:'', JWT_SECRET:require('node:crypto').randomUUID()},
     stdio:'inherit'
   })
@@ -22,5 +23,7 @@ test('Seatzo serves the split frontend, API and owner sign-in', async t => {
     if(path.startsWith('/api/'))await res.json()
     else assert.ok((await res.text()).length>0,path)
   }
+  assert.ok((await (await get('/')).text()).includes('href="https://seatzo.example/"'))
+  assert.equal((await (await get('/api/google')).json()).clientId,'seatzo-test.apps.googleusercontent.com')
   assert.equal((await get('/backend/sender.gs')).status,404)
 })
