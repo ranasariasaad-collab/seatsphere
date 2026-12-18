@@ -9,7 +9,7 @@ if(process.env.DATABASE_URL){const{Pool}=require('pg'),pool=new Pool({connection
  Q=async(s,p=[])=>{let i=0;return(await pool.query(s.replace(/\?/g,()=>'$'+ ++i),p)).rows}}
 else{const f=process.env.DB_FILE||path.join(__dirname,'seatsphere.db');let D;try{D=new(require('node:sqlite').DatabaseSync)(f)}catch{D=require('better-sqlite3')(f)}D.exec('PRAGMA journal_mode=WAL');
  Q=async(s,p=[])=>(/^\s*select/i.test(s)||/RETURNING (rev|id)$/i.test(s))?D.prepare(s).all(...p):(D.prepare(s).run(...p),[])}
-const init=async()=>{for(const s of[
+const init=async()=>{for(const s of[...require('./delivery').schema,
  'CREATE TABLE IF NOT EXISTS judge_events(id TEXT PRIMARY KEY,rev INTEGER,data TEXT,expires BIGINT)',
  'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE,phone TEXT UNIQUE,hash TEXT)',
  'CREATE TABLE IF NOT EXISTS google_accounts(subject TEXT PRIMARY KEY,uid TEXT UNIQUE NOT NULL REFERENCES users(id))',
@@ -144,7 +144,8 @@ app.post('/api/book',auth,A(async(q,s)=>{const{stadium,date,sec,seats,method,pay
  /* ---- SIMULATED GATEWAY: charge `total` INR with a real provider here; on failure run DELETE FROM seats WHERE booking_id=? and return an error ---- */
  const last4=method==='card'&&q.body.simulation!==true?pay.card.replace(/\s/g,'').slice(-4):null;
  try{await Q('INSERT INTO bookings(id,user_id,stadium,stadium_name,addr,event_date,sec,sec_name,seats,total,method,last4,booked_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,q.u.id,st.id,st.name,st.addr,date,sec,`${sc.no} · ${sc.name}`,JSON.stringify(ids),total,method,last4,new Date().toISOString()])}catch(e){await Q('DELETE FROM seats WHERE booking_id=?',[id]);throw e}
- s.json({booking:shape({id,stadium_name:st.name,addr:st.addr,event_date:date,sec_name:`${sc.no} · ${sc.name}`,seats:JSON.stringify(ids),total,method,last4})})}));
+ const emailStatus=await delivery.enqueue(q,'',id,q.u.id);
+ s.json({emailStatus,booking:shape({id,stadium_name:st.name,addr:st.addr,event_date:date,sec_name:`${sc.no} · ${sc.name}`,seats:JSON.stringify(ids),total,method,last4})})}));
 
 // ---------- SEO ----------
 const page=fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8');
@@ -161,6 +162,7 @@ app.get('/stadium/:id',(q,s)=>{const x=find(q.params.id);if(!x)return s.status(4
  const t=`${x.name}, ${x.city} – 3D Seat Map & ${x.sport==='cricket'?'Cricket':'Football'} Tickets | ${BRAND}`,d=`Book tickets for ${x.name}, ${x.addr}. Capacity ${x.cap.toLocaleString('en-IN')}. Explore every section in 3D and see the view from your seat.`,url=`${BASE}/stadium/${x.id}`;
  const ld=JSON.stringify({'@context':'https://schema.org','@type':'StadiumOrArena',name:x.name,url,maximumAttendeeCapacity:x.cap,address:{'@type':'PostalAddress',streetAddress:x.addr,addressLocality:x.city,addressCountry:x.country}}).replace(/</g,'\\u003c');
  s.type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(t)}</title><meta name="description" content="${esc(d)}"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="canonical" href="${url}"><meta property="og:title" content="${esc(t)}"><meta property="og:description" content="${esc(d)}"><meta property="og:url" content="${url}"><script type="application/ld+json">${ld}</script></head><body style="font-family:system-ui;max-width:640px;margin:40px auto;padding:0 16px"><h1>${esc(x.name)}</h1><p>${esc(x.addr)} · ${x.sport} · capacity ${x.cap.toLocaleString('en-IN')}</p><p><a href="/?s=${x.id}">Open the 3D seat map and book tickets →</a></p></body></html>`)});
-require('./demo')({app,Q,find,sections,dims,okDate,signedUser});
+const delivery=require('./delivery').setup({app,Q,A,auth,signedUser,googleClient,clientId,BASE,find,sections,pdf:require('./demo').ticketsPDF});
+require('./demo')({app,Q,find,sections,dims,okDate,signedUser,delivery});
 setInterval(()=>Q('DELETE FROM judge_events WHERE expires<=?',[Date.now()]).catch(console.error),3600000).unref();
 init().then(()=>app.listen(PORT,()=>console.log(`${BRAND} running at ${BASE}`+(process.env.DATABASE_URL?' (Postgres)':' (SQLite)')))).catch(e=>{console.error(e);process.exit(1)});

@@ -285,7 +285,7 @@ function acct(){
  }else{$('#li').onclick=()=>authForm('login');$('#su').onclick=()=>authForm('signup')}
 }
 document.addEventListener('click',e=>{if($('#profileMenu')&&!e.target.closest('#profile')){$('#profileMenu').hidden=true;$('#profile').setAttribute('aria-expanded','false')}});
-async function me(){if(T)try{S.user=(await api('/me')).user}catch{T=null}acct()}
+async function me(){const ref=new URLSearchParams(location.search).get('booking');if(T)try{S.user=(await api('/me')).user}catch{T=null}acct();if(ref&&/^BK[A-Z0-9]+$/.test(ref)){const open=async()=>{try{const b=(await api('/bookings')).find(b=>b.id===ref);if(b)ticket(b);else toast('No active reservation on this account.')}catch(err){toast(err.message)}};if(S.user)open();else authForm('login',open)}}
 let identityScript,googleConfig;
 async function googleButton(token,done){
  const active=()=>token===authRequest&&!!$('#authForm');
@@ -368,19 +368,23 @@ function checkout(){if(room){location.href='/events?id='+encodeURIComponent(room
 function pay(){
  const s=S.ev.sections[S.sec],ids=[...S.sel],sum=total();
  mod('Review tickets','<div class="pass"><div class="sport">'+esc(S.st.sport)+' · '+shortDate(S.date)+'</div><h3>'+esc(S.st.name)+'</h3><small>'+s.no+' · '+esc(s.name)+'</small><hr>'+selected().map(x=>'<div class="spread"><span>Row '+(x.r+1)+' · Seat '+(x.c+1)+'</span><b>'+money(x.price)+'</b></div>').join('')+'<hr><div class="spread"><b>Total</b><strong>'+money(sum)+'</strong></div></div><label>Payment preference<select id="pm"><option value="upi">UPI</option><option value="card">Credit / debit card</option><option value="netbanking">Net banking</option><option value="wallet">Wallet</option></select></label><p class="help">No payment will be collected. This reservation does not grant venue entry.</p><p id="er" role="alert"></p><button id="pay" class="cta">Confirm reservation · '+money(sum)+'</button>');
+ const emailBox=document.createElement('div');$('#pay').before(emailBox);ticketDelivery.mount(emailBox);
  $('#pay').onclick=async()=>{
  booking=true;$('#pay').disabled=true;
  try{
- const j=await api('/book',{method:'POST',body:{stadium:S.st.id,date:S.date,sec:S.sec,seats:ids,method:$('#pm').value,simulation:true,quotedTotal:sum}});
- ids.forEach(id=>S.taken.add(id));S.sel.clear();drawSeats();ticket(j.booking)
+ const j=await api('/book',{method:'POST',body:{stadium:S.st.id,date:S.date,sec:S.sec,seats:ids,method:$('#pm').value,simulation:true,quotedTotal:sum,gmailCredential:ticketDelivery.credential()}});
+ ids.forEach(id=>S.taken.add(id));S.sel.clear();drawSeats();ticket(j.booking,j.emailStatus)
  }catch(e){
  $('#er').textContent=e.message;$('#pay').disabled=false;
  if(/taken|pick others/i.test(e.message)){try{S.taken=new Set((await api('/event/'+S.st.id+'/'+S.date+'/'+S.sec)).taken);S.taken.forEach(id=>S.sel.delete(id));drawSeats();dismissAfter=true}catch{}}
  }finally{booking=false;if(dismissAfter){dismiss();toast('Some seats were taken. Review your selection.')}}
  };let dismissAfter=false
 }
-function ticket(b){
+function ticket(b,status){
  mod('Your reservation','<div class="pass"><div class="sport">'+shortDate(b.date)+'</div><h3>'+esc(b.stadiumName)+'</h3><small>'+esc(b.addr)+'</small><hr><h4>'+esc(b.secName)+'</h4>'+b.seats.map(x=>{const[r,c]=x.split('-');return '<p>Row '+(+r+1)+' · Seat '+(+c+1)+'</p>'}).join('')+'<hr><div class="spread"><b>'+esc(b.id)+'</b><strong>'+money(b.total)+'</strong></div></div><p class="help">Saved to My tickets. No charge · Not valid for venue entry.</p><button id="ok" class="cta">Done</button>');
+ const file=document.createElement('button');file.className='cta';file.textContent='Download PDF ticket';
+ file.onclick=()=>ticketDelivery.download(b.id).catch(err=>toast(err.message));
+ $('#ok').before(file);if(status){const note=document.createElement('p');note.textContent=ticketDelivery.message(status);file.before(note)}
  $('#ok').onclick=dismiss
 }
 async function tickets(){

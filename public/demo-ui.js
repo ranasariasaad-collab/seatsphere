@@ -18,7 +18,7 @@ let e,tab=gateMode?'Gate':params.get('tab')||(studio?'Dashboard':'Book'),clock=0
 const saved=()=>JSON.parse(localStorage.rooms||'{}'),remember=()=>{const a=saved();a[id]=e.title;localStorage.rooms=JSON.stringify(a)};
 function note(s){const t=$('#toast');if($('dialog').open){let v=$('#sheet .alert');if(!v){v=document.createElement('div');v.className='alert';$('#sheet').prepend(v)}v.textContent=s;return}t.textContent=s;t.hidden=false;clearTimeout(toastTime);toastTime=setTimeout(()=>t.hidden=true,4200)}
 async function api(action,data={}){
- const r=await fetch(studio?'/api/admin':'/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':key||'',...(studio?{'X-SS-Admin':'1'}:{}),...(action==='mail'?{Authorization:'Bearer '+localStorage.t}:{})},body:JSON.stringify({id,action,...data})});
+ const r=await fetch(studio?'/api/admin':'/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':key||'',...(studio?{'X-SS-Admin':'1'}:{}),...((action==='mail'||action==='buy')?{Authorization:'Bearer '+localStorage.t}:{})},body:JSON.stringify({id,action,...data})});
  if(studio&&r.status===401){location.reload();throw Error('Sign in again')}
  if(r.ok&&action==='pdf')return r.blob();
  const d=await r.json();if(!r.ok)throw Error(d.error);return d
@@ -87,6 +87,25 @@ function fanHome(){
 }
 
 
+async function senderSettings(){
+ const host=$('#senderSettings');
+ const {sender,counts}=await ownerRequest('delivery');
+ const recent=sender&&+sender.seen>Date.now()-900000;
+ host.innerHTML=`<div class="row spread"><h2>Ticket email</h2><b>${recent?'Connected':sender?'Awaiting connection':'Setup needed'}</b></div><p>${counts.pending||0} queued · ${counts.sent||0} sent in 48 hours ${recent?' · '+sender.quota+' recipients remaining at last check':''}</p>
+ <p>Google Apps Script checks every five minutes. Each booking goes to the verified address with a QR ticket PDF. Pending requests expire after 48 hours.</p>
+ <div class="row">${btn('senderConnect',sender?'Replace sender':'Connect Gmail','','primary')}${btn('senderRefresh','Refresh')}${sender?btn('senderOff','Disconnect'):''}</div>`
+}
+async function connectSender(){
+ const current=await ownerRequest('delivery');
+ if(current.sender&&!confirm('Replace the current sender? The previous connection will stop.'))return;
+ const {script}=await ownerRequest('delivery',{action:'connect'});
+ pop(`<h2>Connect Gmail</h2><ol><li>Copy the private code below.</li><li>Open <a target="_blank" rel="noreferrer" href="https://script.google.com/home/projects/create"><b>Google Apps Script ↗</b></a> in your sending account.</li><li>Replace the default code, save, choose <b>connectSeatSphere</b> and click Run.</li><li>Review permissions and authorize sending. Return here and refresh the sender status.</li></ol><p>Starts sending pending reservations. Keep this project private. Never share this code or add it to GitHub.</p><textarea readonly aria-label="Private sender code" style="width:100%;height:110px"></textarea><button id="copySender" class="primary">Copy private code</button>`);
+ const box=$('#sheet textarea');box.value=script;
+ $('#copySender').onclick=async()=>{try{await navigator.clipboard.writeText(script);$('#copySender').textContent='Copied'}catch{box.select()}};
+ $('dialog').addEventListener('close',()=>{box.value='';senderSettings().catch(x=>note(x.message))},{once:true})
+}
+
+
 async function ownerRequest(path,body={}){
  const r=await fetch('/api/admin/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-SS-Admin':'1'},body:JSON.stringify(body)});
  if(r.status===401){location.reload();throw Error('Session expired')}
@@ -141,7 +160,7 @@ async function home(){
  const list=await(await fetch('/api/stadiums')).json();const group=x=>categories().find(r=>r[0].toLowerCase()===x.name.toLowerCase())?.[1]||x.sport;
  $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create','<span style="color:var(--dim);font-size:14px">VENUE</span><input type="hidden" name="stadium"><button type="button" aria-haspopup="dialog" id="venueButton"></button>'+input('category','Event category','','text','required maxlength=60')+details(),'Create & publish')}</article><article><h2>All events</h2><p>Open an event to manage tickets, revenue and attendance. Published events close at start time. New events stay on file for seven days after the event.</p>${Object.entries(owned).map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}</article></div>`
  const f=$('form').elements;
- venuePicker(list,group,f);const orders=document.createElement('article');orders.id='orders';orders.style.marginTop='16px';$('#panel').append(orders);websiteOrders().catch(err=>note(err.message))
+ venuePicker(list,group,f);const orders=document.createElement('article');orders.id='orders';orders.style.marginTop='16px';$('#panel').append(orders);websiteOrders().catch(err=>note(err.message));const sender=document.createElement('article');sender.id='senderSettings';orders.before(sender);senderSettings().catch(err=>note(err.message))
 }
 const busy=()=>new Set([...e.held,...e.blocked,...e.sold]);
 function map(){
@@ -207,7 +226,7 @@ function checkout(){
  const extras=check('food','Snack box · ₹150')+check('park','Parking · ₹100');
  const options=select('method','Payment preference',['UPI','Card','Bank','Split'].map(v=>[v,v==='Split'?'Split estimate':v]))+
  (e.admin?check('comp','Complimentary reservation'):'')+(e.age?check('verified','I confirm all attendees are 18 or older'):'')+
- (e.mailReady?check('mail','Email PDF to my linked Google account'):'');
+ '<div id="ticketAddress"></div>';
  $('#panel').innerHTML=`<form class="reservation" data-form="buy">
  <article><div class="row spread"><h2>Guest details</h2><span id="timer" aria-label="Hold time remaining"></span></div>
  <p>Use a nickname for each seat. No ID numbers needed.</p>${fields}<hr><h2>Optional extras</h2>${extras}<hr>${options}</article>
@@ -220,7 +239,7 @@ function checkout(){
  <div class="scopeNotice">No payment will be collected. This reservation is for planning only and does not grant venue entry or services.</div>
  ${submit('Confirm reservation')}${btn('release','Release seats')}
  <small>Your tickets include a QR code per seat and a downloadable PDF. Extras are listed on the first ticket.</small></article></form>`;
- order=h.order;const f=$('[data-form=buy]');f.onchange=()=>{const d=Object.fromEntries(new FormData(f)),extra=(d.food?150:0)+(d.park?100:0),total=d.comp?0:h.prices.reduce((s,p)=>s+p,0)+extra;$('#extras').textContent=rs(extra);$('#total').textContent=rs(total)+(d.method==='Split'?' · ₹'+(total/h.seats.length).toFixed(2)+' each':'')};f.onchange();tick()
+ ticketDelivery.mount($('#ticketAddress'));order=h.order;const f=$('[data-form=buy]');f.onchange=()=>{const d=Object.fromEntries(new FormData(f)),extra=(d.food?150:0)+(d.park?100:0),total=d.comp?0:h.prices.reduce((s,p)=>s+p,0)+extra;$('#extras').textContent=rs(extra);$('#total').textContent=rs(total)+(d.method==='Split'?' · ₹'+(total/h.seats.length).toFixed(2)+' each':'')};f.onchange();tick()
 }
 function eventDate(d){return new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
 function inbox(){
@@ -364,6 +383,9 @@ async function hold(seats,fromMap=false){
 }
 async function mail(order){await api('mail',{order});note('Email accepted by provider')}
 async function action(a,v){
+ if(a==='senderConnect')return connectSender();
+ if(a==='senderRefresh')return senderSettings();
+ if(a==='senderOff'&&confirm('Stop email delivery?')){await ownerRequest('delivery',{action:'stop'});return senderSettings()}
  if(a==='reloadOrders')return websiteOrders();
  if(a==='cancelOrder'&&confirm('Cancel the entire booking and release its seats?'))return websiteOrders(v);
  if(a==='publish'){await change('publish',{visible:!e.published});note(e.published?'Published':'Removed from homepage')}
@@ -402,7 +424,7 @@ async function send(f){
  if(a==='create'){d.time=d.time.slice(0,5);const r=await api(a,d);location.href='?id='+r.id+'&tab=Dashboard';return}
  if(a==='recommend'){recommend(d);if($('#choice')?.children.length)$('#choice').scrollIntoView({block:'nearest'});return}
  if(a==='manual')return hold(data.getAll('seat'));
- if(a==='buy'){const r=await change(a,{...d,names:data.getAll('guest'),order},'Inbox');$('#panel').scrollIntoView({block:'start'});if(d.mail)await mail(r.order);else note('Reservation saved · Your PDF is ready');return}
+ if(a==='buy'){const r=await change(a,{...d,names:data.getAll('guest'),order,gmailCredential:ticketDelivery.credential()},'Inbox');$('#panel').scrollIntoView({block:'start'});note('Reservation saved · '+ticketDelivery.message(r.emailStatus));return}
  if(a==='scan')return scan(d.code);
  if(a==='price')await change(a,{i:+d.i,r:d.row-1,price:+d.price});
  if(a==='block')await change(a,{seat:[d.i,d.row-1,d.seat-1].join('-')});

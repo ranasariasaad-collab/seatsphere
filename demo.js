@@ -14,7 +14,7 @@ function ticketsPDF(e,items){
  if(i)doc.addPage();
  doc.rect(0,0,420,100).fill('#091e30').fillColor('#65f5cd').font('Helvetica-Bold').fontSize(12).text('SEATSPHERE     /     RESERVATION',28,24);
  doc.fillColor('white').fontSize(16).text(e.title,28,49,{width:365,height:45});
- doc.fillColor('#102838').fontSize(13).text(e.venue,28,120).font('Helvetica').text(e.date+'   '+e.time+' IST     /     Gate '+gate(t.i),28,160);
+ doc.fillColor('#102838').fontSize(13).text(e.venue,28,120).font('Helvetica').text(e.date+'   '+(e.time?e.time+' IST':'')+'     /     Gate '+gate(t.i),28,160);
  doc.font('Helvetica-Bold').fontSize(16).text('Stand '+t.no+'     Row '+(t.r+1)+'     Seat '+(t.c+1),28,194);
  doc.fontSize(11).text(t.name+'   |   INR '+t.price+'   |   Preference: '+t.method,28,226);
  doc.image(await QR.toBuffer(t.code,{width:480}),108,252,{width:204});
@@ -24,7 +24,7 @@ function ticketsPDF(e,items){
  }doc.end()})().catch(reject)
  })
 }
-module.exports=({app,Q,find,sections,dims,okDate,signedUser})=>{
+module.exports=({app,Q,find,sections,dims,okDate,signedUser,delivery})=>{
  app.get('/scanner.js',(_,s)=>s.sendFile(require.resolve('jsqr')));
  // Serialize only public event information. Holds and attendee data stay server-side.
  const start=e=>Date.parse(e.date+'T'+e.time+':00+05:30');
@@ -214,10 +214,12 @@ if(a==='linkQR'){
  // Optimistic compare-and-swap serializes holds, sales and check-ins across processes.
  const until=(a==='edit'||a==='publish')&&e.published?expiry(e):row.expires;
  const saved=await Q('UPDATE judge_events SET data=?,expires=?,rev=rev+1 WHERE id=? AND rev=? RETURNING rev',[JSON.stringify(e),until,b.id,row.rev]);
- if(saved.length){cached=null;return res.json(out)}
+ if(saved.length){cached=null;if(a==='buy')out.emailStatus=await delivery.enqueue(req,e.id,out.order,actor);return res.json(out)}
  }
  res.status(409).json({error:'Event busy. Retry.'})
  }catch(err){if(!err.demo)console.error(err.message);res.status(err.demo?400:500).json({error:err.demo?err.message:'Could not complete action'})}
  });
 };
 
+
+module.exports.ticketsPDF=ticketsPDF;
