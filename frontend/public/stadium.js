@@ -1394,7 +1394,7 @@ function labelStands(w,h,occupied){
  standPins.hidden=false;
  const small=w<760,half=small?12:16,hh=small?9:11;
  const top=small?130:74,bottom=small?115:94;
- occupied.push({x:35,y:h*.49,w:50,h:26},{x:w-27,y:h*.5,w:30,h:114});
+ occupied.push({x:w-27,y:h*.5,w:30,h:114});
  if($('#eventLayers'))occupied.push({x:44,y:h*.48+93,w:48,h:65});
  for(const {el,v,anchor} of pins){
   v.copy(anchor).project(cam);

@@ -15,11 +15,11 @@
 <canvas id="c" aria-label="Interactive stadium. Drag to orbit and tap a stand to open its seats."></canvas>
 <div id="shade"></div>
 <header class="top">
- <div class="brand" style="cursor:pointer" tabindex="0" role="link" title="Browse events" onclick="location.href='/events'" onkeydown="if(event.key==='Enter')this.click()"><img class="szBrand" src="/seatzo.svg" alt="Seatzo" width="150" height="30"></div>
+ <a class="brand" href="/events" aria-label="Seatzo · Browse events" title="Browse events"><img class="szBrand" src="/seatzo.svg" alt="Seatzo" width="150" height="30"></a>
  <div class="chooser"><button id="pick"><i data-icon="search"></i><span>Change stadium</span><i data-icon="down"></i></button><label class="date"><i data-icon="calendar"></i><span id="day">Match date</span><input id="dt" type="date" aria-label="Match date"></label></div>
  <div id="acct"></div>
 </header>
-<a id="studioLink" href="/events" style="position:absolute;z-index:6;left:10px;top:48%;background:#82f6cf;color:#082032;padding:9px 13px;border-radius:18px;text-decoration:none;font:bold 13px Arial">Events ↗</a><style>.inside #studioLink,.inside #eventLayers{display:none}#eventLayers{position:absolute;top:calc(48% + 40px);left:10px;z-index:6;display:grid;gap:5px}#eventLayers button{font:bold 11px Arial;background:#0a1c2f;color:white;border:1px solid #486076;border-radius:15px;min-height:33px}@media(max-height:610px){#eventLayers{display:flex;top:65%}}</style><div id="lightMode" aria-label="Lighting"><button id="dayMode" aria-label="Day"><i data-icon="sun"></i><span>Day</span></button><button id="nightMode" aria-label="Night"><i data-icon="moon"></i><span>Night</span></button></div><main class="orbit">
+<style>.inside #eventLayers{display:none}#eventLayers{position:absolute;top:calc(48% + 40px);left:10px;z-index:6;display:grid;gap:5px}#eventLayers button{font:bold 11px Arial;background:#0a1c2f;color:white;border:1px solid #486076;border-radius:15px;min-height:33px}@media(max-height:610px){#eventLayers{display:flex;top:65%}}</style><div id="lightMode" aria-label="Lighting"><button id="dayMode" aria-label="Day"><i data-icon="sun"></i><span>Day</span></button><button id="nightMode" aria-label="Night"><i data-icon="moon"></i><span>Night</span></button></div><main class="orbit">
  <section id="info" aria-live="polite"></section>
  <div id="rail">
  <button id="exterior" title="Exterior view" aria-label="Exterior view" aria-pressed="false"><i data-icon="building"></i><span>Exterior</span></button>
@@ -53,5 +53,5 @@
 <script defer src="/konva.min.js"></script>
 
 <script src="/graphics.js"></script>
-<script src="/ticket-delivery.js"></script><script src="/app.js?v=delivery1"></script>
+<script src="/ticket-delivery.js"></script><script src="/app.js?v=seatzo2"></script>
 </body></html>

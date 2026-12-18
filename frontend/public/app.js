@@ -427,8 +427,10 @@ async function tickets(){
 (async()=>{
  acct();me();
  try{S.list=await api('/stadiums');const q=new URLSearchParams(location.search).get('s');if(room){
- await eventView();const link=$('#studioLink');link.textContent='← Event';link.href='/events?id='+encodeURIComponent(room);
- $('.chooser').style.display='none';$('.brand').onclick=()=>location.href=link.href;
+ await eventView();
+ $('.chooser').style.display='none';
+ const link=$('.brand');link.href='/events?id='+encodeURIComponent(room);
+ link.title='Return to event';link.setAttribute('aria-label','Seatzo · Return to event');
  await pickStadium(S.list.find(s=>s.id===show.stadium),show.date);eventLayers();if(show.time>='18:00'&&!night)setLight(true);
  const seat=new URLSearchParams(location.search).get('seat');if(seat&&/^(?:[0-9]|[1-5][0-9])-\d-\d{1,2}$/.test(seat)){const [i,r,c]=seat.split('-').map(Number);if(r<dimOf(i)[0]&&c<dimOf(i)[1])selectSec(i,{r,c})}
  }else await pickStadium(S.list.find(x=>x.id===q)||S.list[0]);frame()}

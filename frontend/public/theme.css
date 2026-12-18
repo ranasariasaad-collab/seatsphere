@@ -364,7 +364,7 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 #rail #atmosphere{width:auto;min-width:42px;align-self:center;font-size:0;border-radius:12px}
 #rail #atmosphere:after{content:'◐';font:24px Arial}
 #rail #atmosphere:hover:before{content:'Atmosphere';position:absolute;right:110%;background:#0a1525;padding:9px;border-radius:8px;font:700 12px Manrope;color:#fff}
-#studioLink{background:#101e2eee!important;border:1px solid #52627c;border-radius:10px!important;color:#dbffae!important;box-shadow:0 4px 24px #0004}
+
 .sunset #c{filter:sepia(.29) saturate(1.28) hue-rotate(-12deg)}
 .sunset #shade{background:linear-gradient(#f6896138,transparent 55%,#210e2040)}
 .moods{display:flex;gap:8px;margin:16px 0}
@@ -382,3 +382,10 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 #ls [data-st]{gap:12px;align-items:center}
 #ls [data-st] span{min-width:0;white-space:normal}
 @media(max-width:550px){#ls [data-st] img{width:66px;height:48px}#ls [data-st] .sport{display:none}}
+
+.top .brand{display:inline-flex;text-decoration:none;border-radius:6px}
+.top .brand:focus-visible{outline:2px solid #b3fa55;outline-offset:5px}
+#dock #list,#featured b{background:#b3fa55;color:#0a1813;border-color:transparent;box-shadow:none}
+#featured time{color:#c4fb86}
+#featured a:hover b,#dock #list:hover{background:#d0ff98}
+#dock #list:active{transform:scale(.98)}
