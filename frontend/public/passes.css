@@ -1,0 +1,63 @@
+
+.wallet .card{width:min(490px,100%);padding:24px;background:#101622}
+.wallet #dialogTitle{font-size:30px}
+.stadiumPass{background:#f7f9fc;border-radius:20px;overflow:hidden;margin:16px 0;color:#111a2d;font:600 14px/1.45 Manrope,M,sans-serif;border:1px solid #ffffff20;box-shadow:0 12px 36px #0002}
+.stadiumPass .passBanner{padding:20px;background:linear-gradient(105deg,#0c1322 4%,#111f33ed 42%,#11162688),url(/bowl.jpg) center/cover;color:white}
+.passBanner>div:first-child{display:flex;align-items:center;justify-content:space-between}
+.passBanner>div:first-child span{color:#caff61;background:#102519;padding:5px 10px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;border-radius:20px}
+.stadiumPass .passBanner img{margin:0;width:106px;height:auto;border-radius:0}
+.stadiumPass .passBanner h3{font:700 29px/1.12 Barlow,B,sans-serif;margin:19px 0 5px;color:white;overflow-wrap:anywhere}
+.stadiumPass time{display:block;color:#d9e4ff;font-size:12px;margin-top:6px}
+.stadiumPass .passPlaces,.stadiumPass .passGates{display:flex;text-align:center;justify-content:space-around;padding:16px 8px}
+.stadiumPass .passGates{padding:10px;background:#e7eef8}
+.passPlaces div,.passGates div{flex:1}
+.passPlaces div+div,.passGates div+div{border-left:1px solid #c9d2df}
+.stadiumPass small{display:block;color:#526077;font-size:11px}
+.passPlaces small,.passGates small{text-transform:uppercase;letter-spacing:.07em;font-weight:800}
+.stadiumPass .passPlaces b{font:700 32px/1.1 Barlow,B,sans-serif}
+.stadiumPass .passGates b{font-size:19px}
+.stadiumPass .passStub{display:flex;align-items:center;justify-content:center;gap:16px;border-top:2px dashed #c2ccd9;margin-top:12px;position:relative;padding:14px 18px;overflow-wrap:anywhere}
+.passStub:before,.passStub:after{content:'';position:absolute;width:20px;height:20px;border-radius:50%;background:#101622;left:-10px;top:-11px}
+.passStub:after{left:auto;right:-10px}
+.stadiumPass .passStub small{margin:5px 0}
+.stadiumPass .passStub .inlineCode{width:min(47%,158px);margin:0;flex:none;font-size:11px}
+.stadiumPass .inlineCode img{display:block;width:100%;height:auto;margin:0;image-rendering:pixelated}
+.passActions{display:flex;align-items:center;justify-content:space-between;padding:0 16px 16px;gap:6px}
+.passActions a,.passActions button{font:800 13px Manrope;color:#182a43}
+.boxOffice #panel .ticketCard:has(.stadiumPass){background:transparent;padding:0;border:0;box-shadow:none}
+.ticketCard>.stadiumPass{margin-top:0}
+.boxOffice .ticketCard .passStub:before,.boxOffice .ticketCard .passStub:after{background:#f3f5f8}
+#mc .practiceCheck,.boxOffice .practiceCheck{background:linear-gradient(135deg,#17283c,#111c2c);color:#f6f9ff;border:1px solid #3f536c;border-radius:18px;padding:18px;margin:18px 0}
+.practiceCheck>div:first-child{display:flex;align-items:center;justify-content:space-between}
+#mc .practiceCheck b,.boxOffice #panel .practiceCheck b{font-size:16px;color:white}
+#mc .practiceCheck p,.boxOffice .practiceCheck p,.practiceCheck small{font-size:12px;color:#bac8da;display:block}
+.practiceCheck .challenge small{font-weight:800;color:#d5fc87;margin:12px 0}
+.practiceCheck .challenge input{letter-spacing:.17em;min-height:44px;text-align:center}
+#mc .practiceCheck .issue,.boxOffice .practiceCheck .issue{background:#e6efff!important;color:#13263b!important;border:none!important;width:100%}
+.practiceCheck .localId{border-top:1px solid #ffffff25;margin-top:15px}
+.practiceCheck .localId label,#mc .practiceCheck .localId label{display:block;color:#fff;font-weight:700;margin-top:14px}
+.practiceCheck .localId label span{background:none;color:#bdcce1;padding:0}
+.localId input[type=file],#mc .localId input[type=file]{display:block;max-width:100%;font-size:12px;letter-spacing:0;background:#0d1727;color:#c7d4e8;height:auto;padding:10px;margin-top:8px;border:1px dashed #6d85a4;border-radius:10px}
+.localId input::file-selector-button{background:#c7fac5;color:#101e2b;border:0;border-radius:6px;padding:7px;margin-right:8px}
+.localId button{margin:6px 5px 0 0}
+.reviewOrder #mc .help{font-size:12px;color:#b6c5d9}
+.reviewOrder #mc .pass{border-radius:18px;border-top:3px solid var(--lime);margin-top:12px}
+.reviewOrder #mc #pay{margin-top:4px}
+.reviewOrder #pm{border-radius:12px}
+@media(max-width:480px){.wallet .card{padding:18px 13px}.passStub{gap:10px}.stadiumPass .passBanner h3{font-size:25px}.stadiumPass .passStub{padding:12px}}
+
+@media(max-width:1050px){.top #acct #mt.guestWallet span{display:none}.top #acct #mt.guestWallet .icon{display:block}.top #acct #mt.guestWallet{padding:0;width:34px;min-height:34px}}
+@media(max-width:390px){.top:has(.guestWallet) .homeNav .szBrand{width:76px}.top:has(.guestWallet) .homeNav .eventLink:before{display:none}.top:has(.guestWallet) #su{padding:0 7px}.top:has(.guestWallet) #acct{gap:6px}}
+
+.paymentChoices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 14px}
+.paymentChoices button,.boxOffice .paymentChoices button{padding:10px 6px;min-height:42px;border:1px solid #8594ac69;border-radius:12px;background:#8298b80d;font-size:13px;font-weight:700}
+.paymentChoices button[aria-pressed=true],.boxOffice .paymentChoices button[aria-pressed=true]{background:#ddf9a7;color:#172608;border-color:#b9eb5a}
+.paymentChoices button[aria-pressed=true]:before{content:'✓';margin-right:6px}
+.reviewOrder #pm[hidden],.boxOffice select[name=method][hidden]{display:none}
+
+.seatFixture{display:grid;gap:5px;margin-top:10px}
+.seatFixture select{width:100%;min-width:0;max-width:100%;margin:0;padding:8px 12px;height:40px;border-radius:10px;color:#f9fcff;background:#1d2f41;border:1px solid #ffffff38;font:800 13px Manrope}
+.seatFixture small,.seatHead .seatFixture small{font-size:12px;font-weight:700;color:#ffdc86;display:block}
+.seatHead .seatFixture+.tabs{margin-top:9px}
+@media(max-width:760px),(max-height:650px){.seatFixture{margin-top:5px;gap:2px}.seatFixture select{height:33px;font-size:12px;padding:5px 8px}.seatHead .seatFixture+.tabs{margin:5px 0}.inside:not(.panorama) #seatp:has(.seatFixture){top:min(var(--split),32dvh)}}
+@media(min-width:761px) and (max-height:650px){.inside:not(.panorama) #seatp:has(.seatFixture){top:0}}

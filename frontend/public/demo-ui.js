@@ -18,7 +18,7 @@ let e,tab=gateMode?'Gate':params.get('tab')||(studio?'Dashboard':'Book'),clock=0
 const saved=()=>JSON.parse(localStorage.rooms||'{}'),remember=()=>{const a=saved();a[id]=e.title;localStorage.rooms=JSON.stringify(a)};
 function note(s){const t=$('#toast');if($('dialog').open){let v=$('#sheet .alert');if(!v){v=document.createElement('div');v.className='alert';$('#sheet').prepend(v)}v.textContent=s;return}t.textContent=s;t.hidden=false;clearTimeout(toastTime);toastTime=setTimeout(()=>t.hidden=true,4200)}
 async function api(action,data={}){
- const r=await fetch(studio?'/api/admin':'/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':key||'',...(studio?{'X-SS-Admin':'1'}:{}),...((action==='mail'||action==='buy')?{Authorization:'Bearer '+localStorage.t}:{})},body:JSON.stringify({id,action,...data})});
+ const r=await fetch(studio?'/api/admin':'/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':key||'',...(studio?{'X-SS-Admin':'1'}:{}),...((localStorage.t&&(!studio||action==='mail'||action==='buy'))?{Authorization:'Bearer '+localStorage.t}:{})},body:JSON.stringify({id,action,...data})});
  if(studio&&r.status===401){location.reload();throw Error('Sign in again')}
  if(r.ok&&action==='pdf')return r.blob();
  const d=await r.json();if(!r.ok)throw Error(d.error);return d
@@ -419,18 +419,13 @@ function checkout(){
  <div class="scopeNotice">No payment will be collected. This reservation is for planning only and does not grant venue entry or services.</div>
  ${submit('Confirm reservation')}${btn('release','Release seats')}
  <small>Your tickets include a QR code per seat and a downloadable PDF. Extras are listed on the first ticket.</small></article></form>`;
- if(!studio)practiceDone=practiceCheck($('#ticketAddress').parentElement);
+ if(!studio)paymentButtons($('[name=method]'));if(!studio)practiceDone=practiceCheck($('#ticketAddress').parentElement);
  ticketDelivery.mount($('#ticketAddress'));order=h.order;const f=$('[data-form=buy]');f.elements.coupon.oninput=()=>{f.elements.rate.value=0;f.onchange()};f.onchange=()=>{const d=Object.fromEntries(new FormData(f)),extra=(d.food?150:0)+(d.park?100:0),total=d.comp?0:h.prices.reduce((s,p)=>s+Math.round(p*(100-Number(d.rate))/100),0)+extra;$('#saving').textContent=+d.rate?d.rate+'% off seats':'';$('#extras').textContent=rs(extra);$('#total').textContent=rs(total)+(d.method==='Split'?' · ₹'+(total/h.seats.length).toFixed(2)+' each':'')};f.onchange();tick()
 }
 function eventDate(d){return new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
 function inbox(){
  const active=e.mine.filter(t=>!t.cancelled);
- return `<div class="row spread"><h2>My tickets</h2><b>${active.length} active</b></div><p>${e.mailReady?'Send your PDF to your linked Google account.':'Download your PDF to keep a copy on this device.'}</p><div class="cards">`+e.mine.slice().reverse().map(t=>`<article class="ticketCard"><img class="szBrand" src="/seatzo.svg" alt="Seatzo">
- <div class="row spread"><small>ORDER ${esc(t.order.toUpperCase())}</small><span class="passState ${t.cancelled?'voided':''}">${t.cancelled?'Cancelled':t.entry?'Checked in':'Reserved'}</span></div>
- <h2>${esc(t.name)}</h2><small>${esc(e.title)} · ${eventDate(e.date)}</small>
- <div class="stub">${[['Stand',t.no],['Row',t.r+1],['Seat',t.c+1]].map(([name,value])=>`<div><small>${name}</small><strong>${value}</strong></div>`).join('')}</div>
- ${!t.cancelled&&!t.entry?'<div class="inlineCode" data-pass="'+esc(t.id)+'" role="status">Loading QR...</div>':''}
- <div class="ticketGates"><span>Entry gate ${Number(t.entryGate)}</span><span>Nearest exit gate ${Number(t.exitGate)}</span></div>
+ return `<div class="row spread"><h2>My tickets</h2><b>${active.length} active</b></div><p>${e.mailReady?'Send your PDF to your linked Google account.':'Download your PDF to keep a copy on this device.'}</p><div class="cards">`+e.mine.slice().reverse().map(t=>`<article class="ticketCard">${stadiumPass({...t,title:e.title,venue:e.venue,date:e.date,time:e.time})}
  <div class="row spread"><span>${t.extra==='Admission'?'Seat reservation':esc(t.extra)}</span><b>${rs(t.price)}</b></div>
  ${t.cancelled?'':`<div class="row">${t.entry?'':btn('qr','Show QR',t.id,'primary')}${btn('pdf','PDF',t.order)}${btn('offline','Save offline',t.id)}${btn('route','Directions',t.id)}${view(t.seat,'Seat view')}${btn('calendar','Calendar')}${e.mailReady?btn('mail','Email',t.order):''}</div><small>No charge · Not valid for venue entry</small>${!t.entry?`<details><summary>Manage ticket</summary>${!e.age?btn('transfer','Transfer ticket',t.id):''} ${btn('cancel','Cancel reservation',t.id)}</details>`:''}`}</article>`).join('')+'</div>'+(e.mine.length?'':'<article><h2>No tickets yet</h2><p>Your reservations will appear here.</p>'+btn('tab','Find seats','Book','primary')+'</article>')
 }

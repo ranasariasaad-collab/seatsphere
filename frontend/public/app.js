@@ -1,4 +1,4 @@
-const room=new URLSearchParams(location.search).get('room');let show;if(room&&!localStorage.ssDevice)localStorage.ssDevice=crypto.randomUUID().replaceAll('-','');async function eventView(){const r=await fetch('/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':localStorage.getItem('ssDevice')},body:JSON.stringify({action:'view',id:room})});show=await r.json();if(!r.ok)throw Error(show.error);return show}
+const room=new URLSearchParams(location.search).get('room');let show;if(room&&!localStorage.ssDevice)localStorage.ssDevice=crypto.randomUUID().replaceAll('-','');async function eventView(){const r=await fetch('/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':localStorage.getItem('ssDevice'),...(T?{Authorization:'Bearer '+T}:{})},body:JSON.stringify({action:'view',id:room})});show=await r.json();if(!r.ok)throw Error(show.error);return show}
 const icons={
  search:'M17 17l5 5M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0',
  calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15h2',
@@ -321,6 +321,46 @@ function nearestExit(s,r,c){
  const portal=distance(a-.008)<distance(b+.008)?(s.p+19)%20:s.p;
  return 1+Math.floor(portal/5)
 }
+let fixtureList,fixtureStamp=0;
+function fixtureTime(match){
+ const [h,m]=match.time.split(':');
+ return shortDate(match.date)+' · '+(+h%12||12)+':'+m+' '+(+h>=12?'PM':'AM')+' IST'
+}
+function seatFixture(){
+ const head=seatPanel.querySelector('.seatHead');
+ if(!head)return;
+ const box=document.createElement('div');box.className='seatFixture';
+ const menu=document.createElement('select'),detail=document.createElement('small');
+ menu.setAttribute('aria-label','Choose a match');
+ menu.add(new Option(room?show.title:'Choose a match',room||''));
+ detail.textContent=room?fixtureTime(show):'Stadium preview · '+shortDate(S.date);
+ box.append(menu,detail);head.querySelector('small').textContent=S.st.name;head.querySelector('.tabs').before(box);
+ if(!fixtureList||Date.now()-fixtureStamp>30000){
+  fixtureStamp=Date.now();fixtureList=api('/events').catch(()=>{fixtureStamp=0;return null})
+ }
+ fixtureList.then(list=>{
+  if(!box.isConnected)return;
+  if(!list){if(!room)menu.options[0].text='Fixtures unavailable';return}
+  for(const local of [true,false]){
+   const group=document.createElement('optgroup');group.label=local?'At this stadium':'Other stadiums';
+   for(const item of list){
+    if(item.id===room||(item.stadium===S.st.id)!==local)continue;
+    const option=new Option(item.title+' · '+fixtureTime(item)+(local?'':' · '+item.city)+(item.available?'':' · Sold out'),item.id);
+    group.append(option)
+   }
+   if(group.children.length)menu.append(group)
+  }
+  if(!room&&!list.length)menu.options[0].text='No upcoming matches';
+  menu.onchange=()=>{
+   const next=list.find(item=>item.id===menu.value);
+   if(!next||next.id===room)return;
+   if(S.sel.size&&!confirm('Switch matches? You will need to select seats again.')){menu.value=room||'';return}
+   const dest=new URL('/',location.origin);dest.searchParams.set('room',next.id);
+   dest.searchParams.set('seat',[S.sec,preview.r,preview.c].join('-'));dest.searchParams.set('map','1');
+   if(inPicker)window.top.location.assign(dest.href);else location.assign(dest.href)
+  }
+ })
+}
 function drawSeats(initial=false){
  quickSeat();
  const s=S.ev.sections[S.sec],[rows,cols]=dimOf(s.i),vip=s.t===2;
@@ -341,7 +381,7 @@ function drawSeats(initial=false){
  }
  html+='</div><div class="pitch">'+(S.st.sport==='cricket'?'Cricket pitch':'Football pitch')+'</div><p class="help">'+(previewOnly?'Look around any seat without changing your tickets.':vip?'Premium seats in the gold middle tier.':'Front rows cost more. Choose up to 8 seats.')+'</p></div>';
  html+='<div class="buyBar">'+(S.sel.size?'<div class="chips">'+selected().map(x=>'<button data-remove="'+x.id+'" aria-label="Remove '+x.label+'">'+x.label+' &middot; Nearest exit '+nearestExit(s,x.r,x.c)+icon('close')+'</button>').join('')+'</div>':'')+'<div class="buyLine"><span><small>'+S.sel.size+' seat'+(S.sel.size===1?'':'s')+'</small><strong>'+money(total())+'</strong></span><button class="cta" id="buy" '+(!S.sel.size?'disabled':'')+'>Continue '+icon('right')+'</button></div></div>';
- seatPanel.innerHTML=html;$('#seatScroll').scrollTop=initial?0:prevScroll;
+ seatPanel.innerHTML=html;seatFixture();$('#seatScroll').scrollTop=initial?0:prevScroll;
  showLocator(s);
  if(soldOut){
   $('.seatHead h2').textContent='Preview seats';
@@ -391,7 +431,11 @@ function acct(){
 
  $('#mt').onclick=tickets;$('#profile').onclick=()=>{const m=$('#profileMenu');m.hidden=!m.hidden;$('#profile').setAttribute('aria-expanded',String(!m.hidden))};
  $('#lo').onclick=()=>{T=null;S.user=null;try{localStorage.removeItem('t')}catch{}acct();toast('Logged out')}
- }else{$('#li').onclick=()=>authForm('login');$('#su').onclick=()=>authForm('signup')}
+  }else{
+ if(localStorage.rooms){
+  const mt=document.createElement('button');mt.id='mt';mt.className='guestWallet';mt.setAttribute('aria-label','My tickets');mt.title='My tickets';mt.innerHTML=icon('ticket')+'<span>My tickets</span>';mt.onclick=tickets;$('#acct').prepend(mt)
+ }
+ $('#li').onclick=()=>authForm('login');$('#su').onclick=()=>authForm('signup')}
 }
 document.addEventListener('click',e=>{if($('#profileMenu')&&!e.target.closest('#profile')){$('#profileMenu').hidden=true;$('#profile').setAttribute('aria-expanded','false')}});
 async function me(){const ref=new URLSearchParams(location.search).get('booking');if(T)try{S.user=(await api('/me')).user}catch{T=null}acct();if(ref&&/^BK[A-Z0-9]+$/.test(ref)){const open=async()=>{try{const b=(await api('/bookings')).find(b=>b.id===ref);if(b)ticket(b);else toast('No active reservation on this account.')}catch(err){toast(err.message)}};if(S.user)open();else authForm('login',open)}}
@@ -488,8 +532,8 @@ function tellEvent(type,seats){window.parent.postMessage({room,type,seats},locat
 function checkout(){if(inPicker){tellEvent('checkout',[...S.sel].map(k=>S.sec+'-'+k));return}if(room){location.href='/events?id='+encodeURIComponent(room)+'&seats='+[...S.sel].map(k=>S.sec+'-'+k).join(',');return}if(!S.user)authForm('login',pay);else pay()}
 function pay(){
  const s=S.ev.sections[S.sec],ids=[...S.sel],sum=total();
- mod('Review tickets','<div class="pass"><div class="sport">'+esc(S.st.sport)+' · '+shortDate(S.date)+'</div><h3>'+esc(S.st.name)+'</h3><small>'+s.no+' · '+esc(s.name)+'</small><hr>'+selected().map(x=>'<div class="spread"><span>Row '+(x.r+1)+' · Seat '+(x.c+1)+'</span><b>'+money(x.price)+'</b></div>').join('')+'<hr><div class="spread"><b>Total</b><strong>'+money(sum)+'</strong></div></div><label>Payment preference<select id="pm"><option value="upi">UPI</option><option value="card">Credit / debit card</option><option value="netbanking">Net banking</option><option value="wallet">Wallet</option></select></label><p class="help">No payment will be collected. This reservation does not grant venue entry.</p><p id="er" role="alert"></p><button id="pay" class="cta">Confirm reservation · '+money(sum)+'</button>');
- const emailBox=document.createElement('div');$('#pay').before(emailBox);ticketDelivery.mount(emailBox);
+ mod('Review tickets','<div class="pass"><div class="sport">'+esc(S.st.sport)+' · '+shortDate(S.date)+'</div><h3>'+esc(S.st.name)+'</h3><small>'+s.no+' · '+esc(s.name)+'</small><hr>'+selected().map(x=>'<div class="spread"><span>Row '+(x.r+1)+' · Seat '+(x.c+1)+'</span><b>'+money(x.price)+'</b></div>').join('')+'<hr><div class="spread"><b>Total</b><strong>'+money(sum)+'</strong></div></div><label>Payment preference<select id="pm"><option value="upi">UPI</option><option value="card">Credit / debit card</option><option value="netbanking">Net banking</option><option value="wallet">Wallet</option></select></label><p class="help">No payment will be collected. This reservation does not grant venue entry.</p><p id="er" role="alert"></p><button id="pay" class="cta">Confirm reservation · '+money(sum)+'</button>','reviewOrder');
+ paymentButtons($("#pm"));const emailBox=document.createElement('div');$('#pay').before(emailBox);ticketDelivery.mount(emailBox);
  const practiceDone=practiceCheck(emailBox.parentElement);$('#pay').before(emailBox.parentElement.querySelector('.practiceCheck'));
  $('#pay').onclick=async()=>{
  if(!practiceDone())return;
@@ -535,10 +579,54 @@ function ticket(b,status){
  $('#ok').before(file);if(status){const note=document.createElement('p');note.textContent=ticketDelivery.message(status);file.before(note)}
  $('#ok').onclick=dismiss
 }
+async function eventRequest(action,params={}){
+ const key=localStorage.ssDevice||=crypto.randomUUID().replaceAll('-','');
+ const r=await fetch('/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':key,...(T?{Authorization:'Bearer '+T}:{})},body:JSON.stringify({action,...params})});
+ const result=await r.json();if(!r.ok)throw Error(result.error||'Ticket unavailable');return result
+}
 async function tickets(){
- try{const l=await api('/bookings');mod('My tickets',l.length?l.map((b,i)=>'<div class="myBooking" data-book="'+i+'"><button class="row" data-detail>'+icon('ticket')+'<span>'+esc(b.stadiumName)+'<small>'+shortDate(b.date)+' · '+esc(b.secName)+' · '+b.seats.length+' seat(s)</small></span><b>'+money(b.total)+'</b>'+icon('right')+'</button>'+b.seats.map((key,j)=>{const [r,c]=key.split('-').map(Number);return '<div class="qrSeat"><div>Row '+(r+1)+' &middot; Seat '+(c+1)+gateLabels(b.gates?.[j])+'</div>'+qrButton(j)+'</div>'}).join('')+'</div>').join(''):'<p class="muted">Your tickets will appear here after you book a seat.</p>');
- mc.onclick=e=>{const b=e.target.closest('[data-book]');if(!b)return;const qr=e.target.closest('[data-qr]');if(qr)showSeatQr(l[+b.dataset.book],+qr.dataset.qr);else if(e.target.closest('[data-detail]'))ticket(l[+b.dataset.book])}
- }catch(e){toast(e.message)}
+ mod('My tickets','<div id="walletList" role="status">Loading tickets…</div>','wallet');
+ const list=$('#walletList');
+ const [events,standard]=await Promise.allSettled([eventRequest('wallet'),S.user?api('/bookings'):Promise.resolve([])]);
+ if(!list.isConnected)return;
+ list.replaceChildren();
+ const passes=[];
+ for(const t of events.value||[]){
+  passes.push({t,load:()=>eventRequest('qr',{id:t.event,order:t.order,ticket:t.id}),link:'/events?id='+encodeURIComponent(t.event)+'&tab=Inbox'})
+ }
+ for(const b of standard.value||[])b.seats.forEach((key,j)=>{
+  const [r,c]=key.split('-').map(Number);
+  passes.push({t:{...b.gates[j],id:b.id+'-'+key,title:b.stadiumName,venue:b.secName,date:b.date,no:b.secName.split(' ')[0],r,c,order:b.id,name:'Stadium reservation',reference:true},load:()=>api('/bookings/'+encodeURIComponent(b.id)+'/qr/'+key),booking:b})
+ });
+ if(!passes.length)list.textContent='No active tickets yet.';
+ if(events.status==='rejected'||standard.status==='rejected')list.append(' Some tickets could not load. Reopen My tickets to retry.');
+ const observer=new IntersectionObserver(entries=>{
+  for(const item of entries)if(item.isIntersecting){
+   observer.unobserve(item.target);item.target.loadCode()
+  }
+ },{root:modal.querySelector('.card'),rootMargin:'240px'});
+ for(const {t,load,link,booking} of passes){
+  const controls='<div class="passActions">'+(t.entry?'':'<button type="button" class="seatQr">Show QR</button>')+(link?'<a href="'+link+'">Manage ticket →</a>':'<button class="bookingDetails">Details & PDF</button>')+'</div>';
+  list.insertAdjacentHTML('beforeend',stadiumPass(t,controls));
+  const card=list.lastElementChild,slot=card.querySelector('.inlineCode');
+  if(booking)card.querySelector('.bookingDetails').onclick=()=>ticket(booking);
+  if(!slot)continue;
+  let pending;
+  slot.loadCode=async()=>{
+   try{
+    const {image}=await (pending||=load());
+    const img=new Image();img.src=image;img.alt='QR · Stand '+t.no+', row '+(t.r+1)+', seat '+(t.c+1);await img.decode();
+    slot.replaceChildren(img);return image
+   }catch{pending=null;slot.textContent='QR unavailable. Tap Show QR to retry.'}
+  };
+  observer.observe(slot);
+  card.querySelector('.seatQr').onclick=async()=>{
+   const src=await slot.loadCode();if(!src||!list.isConnected)return;
+   const dialog=document.createElement('dialog');dialog.className='qrPass';
+   dialog.innerHTML='<strong>'+esc(t.title)+'</strong><p>Stand '+esc(t.no)+' · Row '+(t.r+1)+' · Seat '+(t.c+1)+'</p>'+gateLabels(t)+'<img alt="Ticket QR"><small>'+(t.reference?'Reservation reference only':'Seatzo check-in only')+' · No venue admission</small><button class="cta">Close</button>';
+   dialog.querySelector('img').src=src;document.body.append(dialog);dialog.onkeydown=ev=>ev.stopPropagation();dialog.querySelector('button').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();dialog.showModal()
+  }
+ }
 }
 (async()=>{
  acct();me();
@@ -555,7 +643,13 @@ async function tickets(){
     requestAnimationFrame(()=>requestAnimationFrame(()=>{tellEvent('ready');selectSec(i)}))
    }
   }
-  const seat=new URLSearchParams(location.search).get('seat');if(!inPicker&&seat&&/^(?:[0-9]|[1-5][0-9])-\d-\d{1,2}$/.test(seat)){const [i,r,c]=seat.split('-').map(Number);if(r<dimOf(i)[0]&&c<dimOf(i)[1])selectSec(i,{r,c})}
+  const seat=new URLSearchParams(location.search).get('seat');if(!inPicker&&seat&&/^(?:[0-9]|[1-5][0-9])-\d-\d{1,2}$/.test(seat)){const [i,r,c]=seat.split('-').map(Number);if(r<dimOf(i)[0]&&c<dimOf(i)[1]){
+   selectSec(i,{r,c}).then(()=>{
+    if(new URLSearchParams(location.search).get('map')!=='1')return;
+    function reveal(){if(S.mode!=='seat'||S.sec!==i)return;if(tw){requestAnimationFrame(reveal);return}wideView(false);drawSeats()}
+    reveal()
+   })
+  }}
  }else await pickStadium(S.list.find(x=>x.id===q)||S.list[0]);frame()}
  catch(e){$('#loading').hidden=true;toast(e.message);console.error(e)}
 })();

@@ -82,9 +82,29 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser,delivery})=>{
  const b=req.body||{},a=b.action,key=req.get('x-event-key')||req.get('x-demo-key')||'';
  check(/^[a-f0-9]{32}$/.test(key),'Reopen the event');
  const actor=hash(key),ip=req.ip+':'+a;
- check(['guide','promo','quote','owned','create','publish','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR','sheetLink','sheetOff','sheetRead','sheetAck','category'].includes(a));
+ check(['wallet','guide','promo','quote','owned','create','publish','view','hold','release','buy','cancel','transfer','claim','scan','edit','price','block','wait','pdf','mail','qr','delete','gateKey','linkQR','sheetLink','sheetOff','sheetRead','sheetAck','category'].includes(a));
  const count=(limits.get(ip)||0)+1;limits.set(ip,count);
  check(count<=({create:8,mail:4,pdf:30,scan:60,view:500}[a]||100),'Try again in one minute');
+ // Event holds stay browser-specific. Signed-in purchases follow the verified account.
+ let holder=actor;
+ if(!studio&&req.headers.authorization&&['wallet','view','qr','pdf','buy','claim','mail','transfer','cancel'].includes(a)){
+  try{const u=await signedUser(req.headers.authorization.slice(7));holder=hash('account:'+u.id)}
+  catch{if(['buy','claim'].includes(a))return res.status(401).json({error:'Sign in again before reserving tickets.'})}
+ }
+ const owns=t=>t.owner===actor||t.owner===holder;
+ if(a==='wallet'){
+  const result=[];
+  const rows=await Q('SELECT data FROM judge_events WHERE expires>?',[Date.now()]);
+  for(const row of rows){
+   const event=JSON.parse(row.data);
+   for(const t of event.tickets){
+    if(t.cancelled||!owns(t))continue;
+    result.push({event:event.id,title:event.title,venue:event.venue,date:event.date,time:event.time,
+     id:t.id,order:t.order,no:t.no,r:t.r,c:t.c,name:t.name,price:t.price,entry:!!t.entry,at:t.at,...module.exports.ticketGates(t)})
+   }
+  }
+  return res.json(result.sort((x,y)=>y.at-x.at))
+ }
  const settings=()=>{check(okDate(b.date)&&new Date(b.date).toISOString().slice(0,10)===b.date&&/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time),'Choose a valid future date and time');
  return {title:clean(b.title),date:b.date,time:b.time,notice:b.notice?clean(b.notice,120):'',age:!!b.age}};
  if(a==='owned'){
@@ -116,7 +136,7 @@ module.exports=({app,Q,find,sections,dims,okDate,signedUser,delivery})=>{
  const ticket=e.tickets.find(t=>t.id===b.ticket);
  const validSeat=k=>{check(typeof k==='string'&&/^(0|[1-9]\d?)-(0|[1-9])-(0|[1-9]\d?)$/.test(k));const [i,r,c]=k.split('-').map(Number);check(i<60&&r<dims(i)[0]&&c<dims(i)[1]);return {i,r,c}};
  const audit=msg=>{e.log.unshift({at:now,msg});e.log.length=Math.min(100,e.log.length)};
- const mine=e.tickets.filter(t=>t.owner===actor);
+ const mine=e.tickets.filter(owns);
  const mailReady=!!(process.env.RESEND_API_KEY&&process.env.DEMO_FROM);
  let out={};
  if(a==='view'){
@@ -210,19 +230,19 @@ if(a==='linkQR'){
  own.seats.forEach((seat,j)=>{
  const {i,r,c}=validSeat(seat),name=clean(b.names[j],30);
  check(!/\d/.test(name),'Use a nickname without numbers. Do not enter ID details.');
- e.tickets.push({id:id(),order:own.order,owner:actor,seat,i,r,c,no:stands[i].no,name,discount,price:b.comp?0:Math.round(own.prices[j]*(100-discount)/100)+(j?0:extras),extra:j?'Seat reservation':extra,method:b.comp?'Guest':b.method,verified:!!b.verified,code:e.id.slice(0,8)+'-'+id(),at:now})
+ e.tickets.push({id:id(),order:own.order,owner:holder,seat,i,r,c,no:stands[i].no,name,discount,price:b.comp?0:Math.round(own.prices[j]*(100-discount)/100)+(j?0:extras),extra:j?'Seat reservation':extra,method:b.comp?'Guest':b.method,verified:!!b.verified,code:e.id.slice(0,8)+'-'+id(),at:now})
  });
  e.holds=e.holds.filter(h=>h!==own);audit('Confirmed '+own.order+' • '+own.seats.length+' seats');out={order:own.order}
  }
  if(a==='cancel'||a==='transfer'){
- check(ticket&&(ticket.owner===actor||admin)&&!ticket.cancelled&&!ticket.entry,'Invalid or used pass');
+ check(ticket&&(owns(ticket)||admin)&&!ticket.cancelled&&!ticket.entry,'Invalid or used pass');
  if(a==='cancel'){ticket.cancelled=now;delete ticket.invite;audit('Cancelled INR '+ticket.price+' • '+ticket.order)}
- else{check(ticket.owner===actor);ticket.invite=id();out={invite:ticket.invite};audit('Transfer requested')}
+ else{check(owns(ticket));ticket.invite=id();out={invite:ticket.invite};audit('Transfer requested')}
  }
  if(a==='claim'){
  const t=active.find(x=>x.invite&&x.invite===b.invite);
- check(t&&!t.entry&&t.owner!==actor&&!e.age&&mine.filter(x=>!x.cancelled).length+(own?.seats.length||0)<8,'Invalid transfer or restricted event');
- t.owner=actor;t.name=clean(b.name,30);check(!/\d/.test(t.name));t.verified=false;delete t.invite;t.code=e.id.slice(0,8)+'-'+id();audit('Transfer completed • previous code revoked')
+ check(t&&!t.entry&&!owns(t)&&!e.age&&mine.filter(x=>!x.cancelled).length+(own?.seats.length||0)<8,'Invalid transfer or restricted event');
+ t.owner=holder;t.name=clean(b.name,30);check(!/\d/.test(t.name));t.verified=false;delete t.invite;t.code=e.id.slice(0,8)+'-'+id();audit('Transfer completed • previous code revoked')
  }
  if(a==='scan'){
  check(staff&&integer(b.gate,1,4),'Gate access required');
@@ -253,7 +273,7 @@ if(a==='linkQR'){
  // Optimistic compare-and-swap serializes holds, sales and check-ins across processes.
  const until=(a==='edit'||a==='publish')&&e.published?expiry(e):row.expires;
  const saved=await Q('UPDATE judge_events SET data=?,expires=?,rev=rev+1 WHERE id=? AND rev=? RETURNING rev',[JSON.stringify(e),until,b.id,row.rev]);
- if(saved.length){cached=null;if(a==='buy')out.emailStatus=await delivery.enqueue(req,e.id,out.order,actor);return res.json(out)}
+ if(saved.length){cached=null;if(a==='buy')out.emailStatus=await delivery.enqueue(req,e.id,out.order,holder);return res.json(out)}
  }
  res.status(409).json({error:'Event busy. Retry.'})
  }catch(err){if(!err.demo)console.error(err.message);res.status(err.demo?400:500).json({error:err.demo?err.message:'Could not complete action'})}
