@@ -6,6 +6,11 @@ const check=(v,msg='Invalid request')=>{if(!v)throw Object.assign(Error(msg),{de
 const clean=(v,max=55)=>{check(typeof v==='string'&&v.trim()&&v.length<=max&&!/[\x00-\x1f]/.test(v),'Check text fields');return v.trim()};
 const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 const gate=i=>1+Math.floor(i%20/5);
+// Portals are at the end of each section. Seats 1-7 are closer to the
+// preceding portal in the 14-column bowl. VIP suites use the rear door.
+function nearestExitGate({i,c}){
+ return i>=40||c>=7?gate(i):gate(i+19)
+}
 function ticketsPDF(e,items){
  return new Promise((resolve,reject)=>{
  const doc=new PDF({size:'A5',margin:30,info:{Title:'Seatzo reservation',Author:'Seatzo'}}),data=[];
@@ -16,12 +21,21 @@ function ticketsPDF(e,items){
  doc.image(require('node:path').join(__dirname,'../frontend/public/seatzo.png'),28,15,{width:122});
  doc.fillColor('#B3FA55').font('Helvetica-Bold').fontSize(10).text('RESERVATION',290,23,{width:100,align:'right'});
  doc.fillColor('white').fontSize(16).text(e.title,28,49,{width:365,height:45});
- doc.fillColor('#102838').fontSize(13).text(e.venue,28,120).font('Helvetica').text(e.date+'   '+(e.time?e.time+' IST':'')+'     /     Gate '+gate(t.i),28,160);
- doc.font('Helvetica-Bold').fontSize(16).text('Stand '+t.no+'     Row '+(t.r+1)+'     Seat '+(t.c+1),28,194);
- doc.fontSize(11).text(t.name+'   |   INR '+t.price+'   |   Preference: '+t.method,28,226);
- doc.image(await QR.toBuffer(t.code,{width:480}),108,252,{width:204});
- doc.font('Courier').text(t.code,28,470,{align:'center',width:364});
+ doc.fillColor('#102838').fontSize(13).text(e.venue,28,110,{width:364,height:31,ellipsis:true});
+ doc.font('Helvetica').fontSize(11).text(e.date+(e.time?'     /     '+e.time+' IST':''),28,144);
+ const gates=[['ENTRY GATE',gate(t.i),'#e3efff','#124789'],['NEAREST EXIT GATE',nearestExitGate(t),'#def7eb','#075844']];
+ gates.forEach(([label,number,background,ink],j)=>{
+  const x=28+186*j;
+  doc.roundedRect(x,164,178,37,6).fill(background);
+  doc.fillColor(ink).font('Helvetica-Bold').fontSize(10).text(label,x+10,179,{lineBreak:false});
+  doc.fontSize(21).text(String(number),x+142,173,{width:28,align:'center'});
+ });
+ doc.fillColor('#102838').font('Helvetica-Bold').fontSize(16).text('Stand '+t.no+'     Row '+(t.r+1)+'     Seat '+(t.c+1),28,212);
+ doc.fontSize(11).text(t.name+'   |   INR '+t.price+'   |   Preference: '+t.method,28,236,{width:364,height:27,ellipsis:true});
+ doc.image(await QR.toBuffer(t.code,{width:480}),114,265,{width:192});
+  doc.font('Courier').text(t.code,28,470,{align:'center',width:364});
  doc.font('Helvetica').text(t.extra+'    /    Order '+t.order,28,499);
+ doc.fontSize(10).text('Gate numbers follow the 3D map. Follow posted signs at the venue.',28,520);
  doc.text('No payment collected. Not valid for venue entry.',28,535);
  }doc.end()})().catch(reject)
  })
