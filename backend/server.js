@@ -7,7 +7,7 @@ const DEV_OTP=process.env.OTP_DEV==='true'||(!PROD&&!process.env.SMS_PROVIDER),D
 let Q;
 if(process.env.DATABASE_URL){const{Pool}=require('pg'),pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:/localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL)?false:{rejectUnauthorized:false}});
  Q=async(s,p=[])=>{let i=0;return(await pool.query(s.replace(/\?/g,()=>'$'+ ++i),p)).rows}}
-else{const f=process.env.DB_FILE||path.join(__dirname,'seatsphere.db');let D;try{D=new(require('node:sqlite').DatabaseSync)(f)}catch{D=require('better-sqlite3')(f)}D.exec('PRAGMA journal_mode=WAL');
+else{const f=process.env.DB_FILE||path.join(__dirname,'..','seatsphere.db');let D;try{D=new(require('node:sqlite').DatabaseSync)(f)}catch{D=require('better-sqlite3')(f)}D.exec('PRAGMA journal_mode=WAL');
  Q=async(s,p=[])=>(/^\s*select/i.test(s)||/RETURNING (rev|id)$/i.test(s))?D.prepare(s).all(...p):(D.prepare(s).run(...p),[])}
 const init=async()=>{for(const s of[...require('./delivery').schema,
  'CREATE TABLE IF NOT EXISTS judge_events(id TEXT PRIMARY KEY,rev INTEGER,data TEXT,expires BIGINT)',
@@ -148,13 +148,13 @@ app.post('/api/book',auth,A(async(q,s)=>{const{stadium,date,sec,seats,method,pay
  s.json({emailStatus,booking:shape({id,stadium_name:st.name,addr:st.addr,event_date:date,sec_name:`${sc.no} · ${sc.name}`,seats:JSON.stringify(ids),total,method,last4})})}));
 
 // ---------- SEO ----------
-const page=fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8');
+const page=fs.readFileSync(path.join(__dirname,'..','frontend','public','index.html'),'utf8');
 const list='<ul>'+stadiums.map(x=>`<li><a href="/stadium/${x.id}">${esc(x.name)}, ${esc(x.city)}</a> – ${esc(x.addr)}</li>`).join('')+'</ul>';
 app.get('/index.html',(q,s)=>s.redirect(301,'/'));
 require('./admin')({app,Q,googleClient,clientId,PROD,A});
-app.get('/events',(req,res)=>res.sendFile(path.join(__dirname,'public','demo.html')));
+app.get('/events',(req,res)=>res.sendFile(path.join(__dirname,'..','frontend','public','demo.html')));
 app.get('/demo.html',(req,res)=>res.redirect(302,'/events'+(req.originalUrl.includes('?')?req.originalUrl.slice(req.originalUrl.indexOf('?')):'')));
-app.use(express.static(path.join(__dirname,'public'),{index:false}));
+app.use(express.static(path.join(__dirname,'..','frontend','public'),{index:false}));
 app.get('/',(q,s)=>s.type('html').send(page.replace(/\{\{BASE\}\}/g,BASE).replace('<!--STADIUMS-->',list)));
 app.get('/robots.txt',(q,s)=>s.type('text').send(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${BASE}/sitemap.xml\n`));
 app.get('/sitemap.xml',(q,s)=>s.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${BASE}/</loc><priority>1.0</priority></url>${stadiums.map(x=>`<url><loc>${BASE}/stadium/${x.id}</loc><priority>0.7</priority></url>`).join('')}</urlset>`));

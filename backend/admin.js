@@ -21,8 +21,8 @@ module.exports=function({app,Q,googleClient,clientId,PROD,A}){
   next()
  };
  app.get('/admin',noCache,(req,res)=>{
-  if(!active(req))return res.sendFile(path.join(__dirname,'admin-login.html'));
-  res.sendFile(path.join(__dirname,'public','demo.html'))
+  if(!active(req))return res.sendFile(path.join(__dirname,'..','frontend','admin-login.html'));
+  res.sendFile(path.join(__dirname,'..','frontend','public','demo.html'))
  });
  app.use('/api/admin',noCache,(req,res,next)=>{
   if(req.method!=='POST'||!req.is('application/json')||req.get('x-ss-admin')!=='1'||req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'Use the admin page.'});

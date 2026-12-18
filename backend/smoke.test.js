@@ -1,0 +1,26 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { spawn } = require('node:child_process')
+
+test('SeatSphere serves the split frontend, API and owner sign-in', async t => {
+  const port = 44000 + Math.floor(Math.random()*1000)
+  const child = spawn(process.execPath, [require.resolve('./server')], {
+    env: {...process.env, PORT:String(port), BASE_URL:'http://localhost:'+port,
+      NODE_ENV:'test', DATABASE_URL:'', DB_FILE:':memory:', RESEND_API_KEY:'', SMS_PROVIDER:'', JWT_SECRET:require('node:crypto').randomUUID()},
+    stdio:'inherit'
+  })
+  t.after(() => child.kill())
+  const get = path => fetch('http://127.0.0.1:'+port+path,{signal:AbortSignal.timeout(3000)})
+  for(let i=0;i<60;i++){
+    if(child.exitCode!==null)assert.fail('Server stopped')
+    if(await get('/healthz').catch(()=>null))break
+    await new Promise(resolve=>setTimeout(resolve,100))
+  }
+  for(const path of ['/healthz','/','/events','/admin','/ticket-delivery.js','/api/events','/api/stadiums']){
+    const res=await get(path)
+    assert.equal(res.status,200,path)
+    if(path.startsWith('/api/'))await res.json()
+    else assert.ok((await res.text()).length>0,path)
+  }
+  assert.equal((await get('/backend/sender.gs')).status,404)
+})

@@ -1,0 +1,14 @@
+node_modules
+*.db
+*.db-*
+data.json
+node_modules/
+.env*
+!.env.example
+*.db*
+*.sqlite*
+*.log
+*.pem
+credentials*.json
+client_secret*.json
+.DS_Store
