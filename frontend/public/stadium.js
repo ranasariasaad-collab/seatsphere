@@ -955,7 +955,6 @@ function frame(stamp){requestAnimationFrame(frame);if(document.hidden)return;
  else if(S.mode==='orbit'){cam.position.copy(orbitPos());look.set(0,O.y,0)}
  cam.lookAt(look);if(S.mode==='seat'){cam.rotateY(yaw.x);cam.rotateX(yaw.y)}const hideDetail=(!!tw||drag)&&S.mode==='seat';
  if(hideDetail)for(const m of far)m.visible=false;
- if(G?.userData.fans)G.userData.fans.visible=matchMode&&!exterior&&!tw;
  if(G?.userData.suite)G.userData.suite.visible=S.mode==='seat'&&S.sec>=40&&(!tw?.route||tw.elapsed/tw.d>.88);
  if(G?.userData.sectionEdges)G.userData.sectionEdges.visible=mapVisible();
  R.render(sc,cam);
@@ -1369,7 +1368,7 @@ function updateAppearance(){
  data.sky.visible=inside||exterior||O.ph>1.17;
  sc.fog.density=inside?(night?.0017:.00115):exterior?.00132:.00038;
  for(const o of roof){o.material.opacity=inside||exterior?.97:.105;o.material.depthWrite=inside||exterior}
- if(inside||exterior){standPins.hidden=true;$('#vipPin').hidden=$('#pressPin').hidden=true;$('#tag').hidden=true}
+ if(inside||exterior){$('#tag').hidden=true}
 }
 function resetOrbit(instant=false,outside=false){
  if(!G||S.mode!=='orbit')return;
@@ -1378,48 +1377,7 @@ function resetOrbit(instant=false,outside=false){
  if(instant||reduceMotion()){removeMark(tw);tw=null;cam.position.copy(orbitPos());look.set(0,O.y,0);cam.fov=45;cam.updateProjectionMatrix()}
  else {fly(orbitPos(),V(0,O.y,0),45,.88);tw.lift=G.userData.top*.82}
 }
-// Reuse projected labels and reserve room for the existing map controls.
-const standPins=document.createElement('div');
-standPins.id='standPins';
-$('.orbit').append(standPins);
-const pins=[];
-let labelledEvent=null;
 const tierInk=['#62f3cd','#94bdff','#ffda73'];
-function labelStands(w,h,occupied){
- if(tw||!S.ev){standPins.hidden=true;return}
- if(labelledEvent!==S.ev){
-  labelledEvent=S.ev;
-  pins.length=0;standPins.replaceChildren();
-  for(const s of S.ev.sections){
-   const el=document.createElement('button');
-   el.className='standLabel';el.hidden=true;el.style.setProperty('--ink',tierInk[s.t]);
-   el.textContent=s.no;el.dataset.tier=s.t;
-   el.title=s.name+' · From '+money(s.price);
-   el.setAttribute('aria-label',['Lower ','Upper ','VIP '][s.t]+el.textContent+' · '+el.title);
-   el.onclick=()=>selectSec(s.i);
-   el.onpointerenter=ev=>{if(ev.pointerType==='mouse'){hov=s.i;paint()}};
-   el.onpointerleave=()=>{hov=null;paint()};
-   standPins.append(el);
-   pins.push({el,anchor:rowPoint(s.i,s.t===2?1:s.t?5:4,s.t===2?3.5:6.5,1),v:new THREE.Vector3()})
-  }
- }
- standPins.hidden=false;
- const small=w<760,half=small?12:16,hh=small?9:11;
- const top=small?130:74,bottom=small?115:94;
- occupied.push({x:w-27,y:h*.5,w:30,h:114});
- if($('#eventLayers'))occupied.push({x:44,y:h*.48+93,w:48,h:65});
- for(const {el,v,anchor} of pins){
-  v.copy(anchor).project(cam);
-  const x=Math.round((v.x+1)*w/2),y=Math.round((1-v.y)*h/2);
-  const show=Math.abs(v.z)<1&&x>half&&x<w-half&&y>top&&y<h-bottom&&
-   !occupied.some(r=>Math.abs(r.x-x)<half+r.w+1&&Math.abs(r.y-y)<hh+r.h+1);
-  el.hidden=!show;
-  if(!show)continue;
-  occupied.push({x,y,w:half,h:hh});
-  el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)'
- }
-}
-
 const pressTag=document.createElement('div');
 pressTag.id='broadcastLabel';pressTag.hidden=true;
 pressTag.innerHTML='<strong>Commentary box</strong><span>Staff only · No booking</span>';
@@ -1434,20 +1392,8 @@ function markers(){
    pressTag.style.left=Math.round(x)+'px';pressTag.style.top=Math.round(y)+'px';pressTag.hidden=false
   }
  }
- if(!G||!mapVisible()){
-  standPins.hidden=true;$('#vipPin').hidden=true;$('#pressPin').hidden=true;$('#tag').hidden=true;
-  if(hov!==null){hov=null;paint()}
-  return
- }
- const w=cv.clientWidth,h=cv.clientHeight;
- const occupied=[];const put=(name,p)=>{
- const el=$(name),v=p.clone().project(cam),x=(v.x+1)*w/2,y=(1-v.y)*h/2;
- el.hidden=!!tw||v.z>1||x<32||x>w-32||y<(w<700?136:100)||y>h-98;
- if(!el.hidden)occupied.push({x,y:y-17,w:name==='#vipPin'?52:w<700?23:65,h:21});if(!el.hidden)el.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0) translate(-50%,-100%)'
- };
- put('#vipPin',G.userData.vipStand);put('#pressPin',G.userData.booth);labelStands(w,h,occupied);
+ if(!mapVisible()){$('#tag').hidden=true;if(hov!==null){hov=null;paint()}}
 }
-$('#vipPin').onclick=()=>selectSec(41);
 $('#dayMode').onclick=()=>setLight(false);$('#nightMode').onclick=()=>setLight(true);
 $('#reset').onclick=()=>resetOrbit();$('#exterior').onclick=()=>resetOrbit(false,!exterior);
 function zoomOrbit(factor){

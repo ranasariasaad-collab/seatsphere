@@ -59,7 +59,7 @@ async function pickStadium(st,date=S.date){
  const sameVenue=S.st===st&&!!G?.userData.field;
  const ev=room?{sections:show.stands}:await api('/event/'+st.id+'/'+date);if(id!==venueSeq)return;
  S.st=st;S.date=date;S.ev=ev;S.sec=null;S.sel.clear();S.mode='orbit';seatPanel.hidden=true;tw=null;exterior=false;
- savedViews.length=0;if(!sameVenue)build(st);setAudience();cam.fov=45;cam.updateProjectionMatrix();info();setLight(night);resetOrbit(true);
+ savedViews.length=0;if(!sameVenue)build(st);cam.fov=45;cam.updateProjectionMatrix();info();setLight(night);resetOrbit(true);
  document.title=st.name+' · Seatzo';if(!room)history.replaceState(null,'','?s='+st.id);
  }catch(e){if(id===venueSeq){$('#dt').value=S.date;toast(e.message);console.error(e)}}
  finally{if(id===venueSeq)$('#loading').hidden=true}
@@ -437,11 +437,11 @@ async function tickets(){
  catch(e){$('#loading').hidden=true;toast(e.message);console.error(e)}
 })();
 
-// Optional event overlays. Instance the crowd once, outside camera animation.
+// Optional event overlays.
 function eventLayers(){
  const tools=document.createElement('div');
  tools.id='eventLayers';
- tools.innerHTML='<button id="heat">Demand</button><button id="crowd">Crowd</button><button id="sunClock">Sun</button>';
+ tools.innerHTML='<button id="heat">Demand</button><button id="sunClock">Sun</button>';
  document.body.append(tools);
  let heat=false,mode=0;
  function tint(){
@@ -454,50 +454,7 @@ function eventLayers(){
  }
  $('#heat').onclick=async()=>{heat=!heat;mode=0;$('#heat').textContent=heat?'Demand ✓':'Demand';$('#sunClock').textContent='Sun';tint();if(heat){toast('Green = available • Red = full');try{await eventView();tint()}catch{}}};
  $('#sunClock').onclick=()=>{heat=false;$('#heat').textContent='Demand';mode=(mode+1)%4;$('#sunClock').textContent=['Sun','10 am','1 pm','4 pm'][mode];if(mode){if(night)setLight(false);toast('Illustrative • Gold = exposed • Blue = shade')}tint()};
- $('#crowd').onclick=()=>{matchMode=!matchMode;setAudience()};
  tint()
-}
-// One batched silhouette layer. Keep the selected seats and nearby rows clear.
-let matchMode=false,soundContext,ambience;
-function setAudience(){
- if(!G)return;
- const toggle=$('#crowd');
- if(toggle){toggle.textContent=matchMode?'Crowd ✓':'Crowd';toggle.setAttribute('aria-pressed',matchMode)}
- if(matchMode&&!G.userData.fans){
-  const pts=[],rgb=[],tone=new THREE.Color();
-  for(const s of S.ev.sections){
-   if(s.t===2)continue;
-   const [a,b]=rng(s.p),[d,h,w,rise]=steps[s.t];
-   for(let r=0;r<22;r++)for(let c=0;c<36;c++){
-    const u=(c+.5)/36,f=(r+.5)/22,t=a+(b-a)*u;
-    const p=P(t,d+w*f,h+rise*f);
-    pts.push(p.x,p.y+.68,p.z);
-    tone.set(seatColour(s.p,s.t,f,u)).multiplyScalar(.48+.32*Math.random());
-    rgb.push(tone.r,tone.g,tone.b)
-   }
-  }
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
-  const map=tex(64,64,x=>{
-   x.fillStyle='#332d2a';x.beginPath();x.arc(32,14,11,0,TAU);x.fill();
-   x.fillStyle='#eee';x.beginPath();x.moveTo(10,62);x.lineTo(11,42);x.quadraticCurveTo(13,25,32,25);x.quadraticCurveTo(51,25,53,42);x.lineTo(54,62);x.fill()
-  });
-  const mat=new THREE.PointsMaterial({size:.92,map,alphaTest:.46,vertexColors:true});
-  mat.onBeforeCompile=shader=>{
-   shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n if(length(mvPosition.xyz)<24.0)gl_Position=vec4(2.0,2.0,2.0,1.0);')
-  };
-  const crowd=new THREE.Points(geo,mat);
-  G.add(crowd);G.userData.fans=crowd
- }
- previousView=''
-}
-function soundToggle(){
- if(ambience){ambience.stop();ambience=null;return}
- soundContext||=new AudioContext();soundContext.resume();
- const ac=soundContext,buf=ac.createBuffer(1,ac.sampleRate*7,ac.sampleRate),a=buf.getChannelData(0);
- let v=0;
- for(let j=0;j<a.length;j++){v=.84*v+.16*(Math.random()*2-1);a[j]=v*(.19+.1*Math.sin(j/a.length*Math.PI*4))}
- ambience=ac.createBufferSource();ambience.buffer=buf;ambience.loop=true;ambience.connect(ac.destination);ambience.start()
 }
 const atmosphere=document.createElement('button');
 const sceneIcon=path=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
@@ -505,29 +462,21 @@ const moodIcons={
  day:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
  sunset:'M2 16h20M5 20h14M6 16a6 6 0 0 1 12 0M12 3v4M3 8l2 2m16-2-2 2',
  night:'M20.8 14.1A9 9 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9ZM17 3v5m-2.5-2.5h5',
- fans:'M15 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M5 20v-1a6.5 5 0 0 1 13 0v1M18 5a3 3 0 0 1 0 6m1 3q3 1 3 5M5 5a3 3 0 0 0 0 6m-1 3q-3 1-3 5',
- sound:'M3 9h4l5-4v14l-5-4H3ZM16 8q4 4 0 8M19 5q7 7 0 14',
  adjust:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0'
 };
-atmosphere.id='atmosphere';atmosphere.title='Match atmosphere';atmosphere.setAttribute('aria-label','Match atmosphere');atmosphere.innerHTML=sceneIcon(moodIcons.adjust);
+atmosphere.id='atmosphere';atmosphere.title='Stadium lighting';atmosphere.setAttribute('aria-label','Stadium lighting');atmosphere.innerHTML=sceneIcon(moodIcons.adjust);
 $('#rail').append(atmosphere);
 atmosphere.onclick=()=>{
- const row=(id,k,title,hint)=>'<button type="button" role="switch" id="'+id+'" aria-label="'+title+'">'+sceneIcon(moodIcons[k])+'<span>'+title+'<small>'+hint+'</small></span><i></i></button>';
- mod('Match atmosphere','<div class="moodTitle">Lighting</div><div class="moods" role="group" aria-label="Lighting">'+['Day','Sunset','Night'].map(title=>'<button data-scene="'+title.toLowerCase()+'">'+sceneIcon(moodIcons[title.toLowerCase()])+title+'</button>').join('')+'</div><div class="moodSwitches">'+row('toggleFans','fans','Crowd','Show spectators in the stands')+row('toggleSound','sound','Stadium sound','Play background ambience')+'</div><button class="cta" id="applyScene">Done</button>','atmo');
+ mod('Stadium lighting','<div class="moods" role="group" aria-label="Lighting">'+['Day','Sunset','Night'].map(title=>'<button data-scene="'+title.toLowerCase()+'">'+sceneIcon(moodIcons[title.toLowerCase()])+title+'</button>').join('')+'</div><button class="cta" id="applyScene">Done</button>','atmo');
  const sync=()=>{
   const light=document.body.classList.contains('sunset')?'sunset':night?'night':'day';
   mc.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scene===light));
-  $('#toggleFans').setAttribute('aria-checked',matchMode);
-  $('#toggleSound').setAttribute('aria-checked',!!ambience)
  };
  sync();
  mc.onclick=ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.scene){setLight(b.dataset.scene==='night');document.body.classList.toggle('sunset',b.dataset.scene==='sunset')}
-  else if(b.id==='toggleFans'){matchMode=!matchMode;setAudience()}
-  else if(b.id==='toggleSound'){try{soundToggle()}catch{toast('Sound unavailable in this browser')}}
   else if(b.id==='applyScene')return dismiss();
   sync()
  }
 };
-document.addEventListener('visibilitychange',()=>{if(soundContext&&ambience)document.hidden?soundContext.suspend():soundContext.resume()});
