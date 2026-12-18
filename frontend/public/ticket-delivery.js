@@ -32,7 +32,7 @@ window.ticketDelivery=(()=>{
  async function download(id){
   const r=await fetch('/api/bookings/'+encodeURIComponent(id)+'/pdf',{headers:{Authorization:'Bearer '+localStorage.t}});
   if(!r.ok)throw Error('Please sign in again or check this reservation.');
-  const link=document.createElement('a');link.download='SeatSphere-'+id+'.pdf';link.href=URL.createObjectURL(await r.blob());link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  const link=document.createElement('a');link.download='Seatzo-'+id+'.pdf';link.href=URL.createObjectURL(await r.blob());link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
  }
  return {mount,message,download,credential:()=>proof}
 })();

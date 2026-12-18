@@ -1,0 +1,6 @@
+
+.logo,.brand{display:inline-flex;align-items:center;line-height:1}
+body .szBrand{display:block;width:clamp(115px,14vw,158px);height:auto;max-width:100%;border-radius:0;object-fit:contain;margin:0}
+body .ticketCard .szBrand{width:112px;margin:0 0 18px}
+@media(max-width:600px){body .szBrand{width:114px}}
+@media(max-width:360px){body .szBrand{width:98px}}

@@ -1,5 +1,5 @@
 const express=require('express'),path=require('path'),fs=require('fs'),bcrypt=require('bcryptjs'),jwt=require('jsonwebtoken'),crypto=require('crypto');
-const PORT=process.env.PORT||3000,BRAND='SeatSphere',PROD=process.env.NODE_ENV==='production';
+const PORT=process.env.PORT||3000,BRAND='Seatzo',PROD=process.env.NODE_ENV==='production';
 if(PROD&&!process.env.JWT_SECRET)throw new Error('Set JWT_SECRET');
 const SECRET=process.env.JWT_SECRET||'dev-secret-change-me',BASE=(process.env.BASE_URL||`http://localhost:${PORT}`).replace(/\/$/,'');
 const DEV_OTP=process.env.OTP_DEV==='true'||(!PROD&&!process.env.SMS_PROVIDER),DEMO=process.env.DEMO_SOLD!=='false'; // DEMO_SOLD=false → no fake sold seats
@@ -80,14 +80,14 @@ app.post('/api/google',A(async(q,s)=>{
   const canReset=/@gmail\.com$/i.test(email)&&Number.isInteger(p.iat)&&Math.abs(Date.now()/1000-p.iat)<300;
   if(newPassword!==undefined){
    if(!canReset)return s.status(401).json({error:'Sign in again with your Gmail account to reset.'});
-   if(typeof newPassword!=='string'||newPassword.length<10||Buffer.byteLength(newPassword)>72)return s.status(400).json({error:'Choose a new SeatSphere password of at least 10 characters and at most 72 bytes.'});
+   if(typeof newPassword!=='string'||newPassword.length<10||Buffer.byteLength(newPassword)>72)return s.status(400).json({error:'Choose a new Seatzo password of at least 10 characters and at most 72 bytes.'});
    const next=await bcrypt.hash(newPassword,10);
    const changed=await Q('UPDATE users SET hash=? WHERE id=? AND hash=? AND NOT EXISTS (SELECT 1 FROM google_accounts WHERE uid=?) RETURNING id',[next,existing.id,existing.hash,existing.id]);
    if(!changed.length)return s.status(409).json({error:'Account changed. Sign in again.'});
    existing.hash=next
   }else{
   if(!password)return s.json({link:true,email,canReset});
-  if(typeof password!=='string'||!(await bcrypt.compare(password,existing.hash)))return s.status(401).json({error:'Incorrect SeatSphere password.'});
+  if(typeof password!=='string'||!(await bcrypt.compare(password,existing.hash)))return s.status(401).json({error:'Incorrect Seatzo password.'});
   }
   await Q('INSERT INTO google_accounts(subject,uid) VALUES(?,?)',[p.sub,existing.id]);
   return s.json(sess(existing))
@@ -101,7 +101,7 @@ app.post('/api/google',A(async(q,s)=>{
 
 app.get('/healthz',(q,s)=>{
   const revision=process.env.RENDER_GIT_COMMIT;
-  if(revision && /^[0-9a-f]{40}$/i.test(revision))s.set('X-SeatSphere-Revision',revision.slice(0,12));
+  if(revision && /^[0-9a-f]{40}$/i.test(revision))s.set('X-Seatzo-Revision',revision.slice(0,12));
   s.set('Cache-Control','no-store').send('ok');
 });
 app.get('/api/stadiums',(q,s)=>s.json(stadiums));

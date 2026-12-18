@@ -1,11 +1,11 @@
-// SeatSphere. Use a private standalone project at script.google.com.
+// Seatzo. Use a private standalone project at script.google.com.
 // Only the organizer should have access to this script.
 const config={event:'EVENT_PLACEHOLDER',token:'TOKEN_PLACEHOLDER',spreadsheet:'SHEET_PLACEHOLDER',endpoint:'ORIGIN_PLACEHOLDER/api/reservations'};
 
-function connectSeatSphere(){
+function connectSeatzo(){
  const file=SpreadsheetApp.openById(config.spreadsheet);
  const props=PropertiesService.getUserProperties();
- const name='SeatSphere '+config.event.slice(0,10);
+ const name='Seatzo '+config.event.slice(0,10);
  let tab=file.getSheetByName(name);
  if(!tab){
    tab=file.insertSheet(name);
@@ -13,27 +13,27 @@ function connectSeatSphere(){
    tab.setFrozenRows(1);
  }
  if(String(tab.getSheetId())!==props.getProperty(config.event))throw Error('Tab name already in use. Rename the existing tab before setup.');
- syncSeatSphere();
- stopSeatSphere();
- ScriptApp.newTrigger('syncSeatSphere').timeBased().everyMinutes(1).create();
+ syncSeatzo();
+ stopSeatzo();
+ ScriptApp.newTrigger('syncSeatzo').timeBased().everyMinutes(1).create();
 }
-function stopSeatSphere(){
- ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='syncSeatSphere').forEach(t=>ScriptApp.deleteTrigger(t));
+function stopSeatzo(){
+ ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='syncSeatzo').forEach(t=>ScriptApp.deleteTrigger(t));
 }
-function requestSeatSphere(action,extra){
+function requestSeatzo(action,extra){
  const r=UrlFetchApp.fetch(config.endpoint,{method:'post',contentType:'application/json',headers:{'x-event-key':config.token},payload:JSON.stringify(Object.assign({action:action,id:config.event},extra)),muteHttpExceptions:true,followRedirects:false});
  if(r.getResponseCode()!==200){
-   if([400,403,404].includes(r.getResponseCode()))stopSeatSphere();
-   throw Error('SeatSphere response '+r.getResponseCode()+'. Check event access and expiry.');
+   if([400,403,404].includes(r.getResponseCode()))stopSeatzo();
+   throw Error('Seatzo response '+r.getResponseCode()+'. Check event access and expiry.');
  }
  return JSON.parse(r.getContentText());
 }
-function syncSeatSphere(){
+function syncSeatzo(){
  const lock=LockService.getUserLock();
  if(!lock.tryLock(1000))return;
  try{
  const file=SpreadsheetApp.openById(config.spreadsheet);
- const tab=file.getSheetByName('SeatSphere '+config.event.slice(0,10));
+ const tab=file.getSheetByName('Seatzo '+config.event.slice(0,10));
  if(!tab||String(tab.getSheetId())!==PropertiesService.getUserProperties().getProperty(config.event))throw Error('Managed ticket tab missing or changed.');
  const categories=file.getSheetByName('Stadium Categories');
  let pairs=[];
@@ -44,7 +44,7 @@ function syncSeatSphere(){
      pairs=rows.filter(r=>r[0]&&r[1]).slice(0,60).map(r=>r.map(v=>v.trim().slice(0,60)));
    }
  }
- const data=requestSeatSphere('sheetRead',{});
+ const data=requestSeatzo('sheetRead',{});
  const rows=data.rows;
  const range=tab.getRange(1,1,rows.length,rows[0].length);
  range.setValues(rows.map(r=>r.map(v=>typeof v==='string'&&/^\s*[=+\-@]/.test(v)?"'"+v:v)));
@@ -55,7 +55,7 @@ function syncSeatSphere(){
  PropertiesService.getUserProperties().setProperty('sized','1');
  }
  SpreadsheetApp.flush();
- requestSeatSphere('sheetAck',{revision:data.revision,pairs:pairs});
+ requestSeatzo('sheetAck',{revision:data.revision,pairs:pairs});
  }finally{lock.releaseLock()}
 }
 

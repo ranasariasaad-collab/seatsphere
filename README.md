@@ -1,4 +1,4 @@
-# SeatSphere
+# Seatzo
 
 Open this folder in Antigravity. Use Node.js 24 and run these commands from the project root.
 
@@ -29,7 +29,7 @@ For Render use the repository root, Node 24, npm ci --omit=optional and npm star
 
 1. Sign in at /admin on the deployed HTTPS site. Open Ticket email and choose Connect Gmail.
 2. Copy the private code into a new private project at https://script.google.com/home/projects/create and save. The packaged sender.gs is only a template.
-3. Run connectSeatSphere once, approve Google permissions and check the connection in the dashboard.
+3. Run connectSeatzo once, approve Google permissions and check the connection in the dashboard.
 4. Book with a verified Google account. Check the PDF in the inbox after the next five-minute run and compare it with My tickets.
 
 The sender handles up to ten jobs per run subject to [Google quotas](https://developers.google.com/apps-script/guides/services/quotas). Pending jobs expire after 48 hours. Customers without a verified address can download PDFs. Event QR codes support gate checks. Stadium reservation QR codes open the account booking. No real payment processor is included.

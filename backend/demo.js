@@ -8,11 +8,13 @@ const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 const gate=i=>1+Math.floor(i%20/5);
 function ticketsPDF(e,items){
  return new Promise((resolve,reject)=>{
- const doc=new PDF({size:'A5',margin:30}),data=[];
+ const doc=new PDF({size:'A5',margin:30,info:{Title:'Seatzo reservation',Author:'Seatzo'}}),data=[];
  doc.on('data',d=>data.push(d)).on('end',()=>resolve(Buffer.concat(data))).on('error',reject);
  (async()=>{for(const [i,t] of items.entries()){
  if(i)doc.addPage();
- doc.rect(0,0,420,100).fill('#091e30').fillColor('#65f5cd').font('Helvetica-Bold').fontSize(12).text('SEATSPHERE     /     RESERVATION',28,24);
+ doc.rect(0,0,420,100).fill('#091e30');
+ doc.image(require('node:path').join(__dirname,'../frontend/public/seatzo.png'),28,15,{width:122});
+ doc.fillColor('#B3FA55').font('Helvetica-Bold').fontSize(10).text('RESERVATION',290,23,{width:100,align:'right'});
  doc.fillColor('white').fontSize(16).text(e.title,28,49,{width:365,height:45});
  doc.fillColor('#102838').fontSize(13).text(e.venue,28,120).font('Helvetica').text(e.date+'   '+(e.time?e.time+' IST':'')+'     /     Gate '+gate(t.i),28,160);
  doc.font('Helvetica-Bold').fontSize(16).text('Stand '+t.no+'     Row '+(t.r+1)+'     Seat '+(t.c+1),28,194);
@@ -227,7 +229,7 @@ if(a==='linkQR'){
  check(user?.id,'Sign in with Google first');
  const [contact]=await Q('SELECT users.email FROM users JOIN google_accounts ON users.id=google_accounts.uid WHERE users.id=?',[user.id]);
  check(contact?.email,'A linked Google account is required');
- const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.DEMO_FROM,to:[contact.email],subject:'Your SeatSphere reservation',text:'Your reservation is attached. No payment was collected. This PDF is not valid for venue entry.',attachments:[{filename:'SeatSphere.pdf',content:pdf.toString('base64')}]})});
+ const sent=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.DEMO_FROM,to:[contact.email],subject:'Your Seatzo reservation',text:'Your reservation is attached. No payment was collected. This PDF is not valid for venue entry.',attachments:[{filename:'Seatzo.pdf',content:pdf.toString('base64')}]})});
  check(sent.ok,'Email unavailable. Download the PDF.');return res.json({sent:true})
  }
  for(const w of [...e.wait]){

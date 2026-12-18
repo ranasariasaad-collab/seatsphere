@@ -455,7 +455,7 @@ function build(st){
  const sign=(label,bg,ink)=>lit(0xffffff,tex(1024,80,x=>{x.fillStyle=bg;x.fillRect(0,0,1024,80);x.fillStyle=ink;x.font='bold 46px Arial';x.textAlign='center';x.fillText(label,512,56,945)}));
  G.userData.fieldNight=night;const field=G.userData.field=add(new THREE.PlaneGeometry(a*2,b*2),lit(0xffffff,turf(cr)),V(0,.05,0));field.rotation.x=-Math.PI/2;field.renderOrder=-5;
 
- band(0,0,0,1.04,sign('SEATSPHERE     /     '+st.city.toUpperCase(),'#19293b','#dbe6f4'),30);
+ band(0,0,0,1.04,sign('SEATZO     /     '+st.city.toUpperCase(),'#19293b','#dbe6f4'),30);
  band(0,0,1.04,1.65,concrete);band(depth,depth,H-.15,H+.8,dark);
  band(depth,depth+1,H+.8,H+.8,metal);
  const windows=lit(0xffffff,tex(512,112,x=>{
@@ -652,7 +652,7 @@ function build(st){
  }
  const board=lit(0xffffff,tex(1024,448,x=>{
  x.fillStyle='#081220';x.fillRect(0,0,1024,448);x.textAlign='center';x.fillStyle='#e7effa';x.font='bold 59px Arial';x.fillText(st.name.toUpperCase(),512,110,952);
- x.fillStyle='#ffc269';x.font='bold 122px Arial';x.fillText(room&&show?show.title.toUpperCase():(cr?'CRICKET':'FOOTBALL'),512,277,960);x.fillStyle='#a8d5ea';x.font='40px Arial';x.fillText(room&&show?show.date+'   •   '+show.time+' IST':'SEATSPHERE   •   '+st.city.toUpperCase(),512,390,900)
+ x.fillStyle='#ffc269';x.font='bold 122px Arial';x.fillText(room&&show?show.title.toUpperCase():(cr?'CRICKET':'FOOTBALL'),512,277,960);x.fillStyle='#a8d5ea';x.font='40px Arial';x.fillText(room&&show?show.date+'   •   '+show.time+' IST':'SEATZO   •   '+st.city.toUpperCase(),512,390,900)
  }));
  const monitors=id==='metlife'?[.75,2.39,3.89,5.53]:id==='real'?[]:id==='river'?[0]:[.52,Math.PI+.52];
  for(const t of monitors){

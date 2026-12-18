@@ -1,6 +1,6 @@
-# SeatSphere engineering handoff
+# Seatzo engineering handoff
 
-Work directly in this existing SeatSphere project. Start by reading README.md and package.json. Inspect frontend and backend, run npm ci --omit=optional, npm test and npm start with Node 24. Use a disposable local database. Record the baseline before editing. Fix reproducible defects and complete the acceptance checks below.
+Work directly in this existing Seatzo project. Start by reading README.md and package.json. Inspect frontend and backend, run npm ci --omit=optional, npm test and npm start with Node 24. Use a disposable local database. Record the baseline before editing. Fix reproducible defects and complete the acceptance checks below.
 
 ## Priorities
 

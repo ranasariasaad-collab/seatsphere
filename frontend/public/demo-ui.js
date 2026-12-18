@@ -6,7 +6,7 @@ if(frag.has('gate'))sessionStorage['gate'+id]=frag.get('gate');
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);
 const studio=/^\/admin\/?$/.test(location.pathname);
 if(studio){
- document.title='SeatSphere • Admin';
+ document.title='Seatzo • Admin';
  const homeLink=$('header a[href="/events"]');homeLink.href='/admin';homeLink.textContent='Events';
  $('#language').hidden=true;
  const logout=document.createElement('button');logout.textContent='Sign out';logout.id='adminSignOut';$('header').append(logout);
@@ -41,14 +41,14 @@ function sheets(){
  const s=e.sheet;
  return `<div class="cols"><article><h2>Google Sheets</h2><p>This event only · one row per ticket. Bookings, check-ins, transfers and cancellations update automatically while the event is active.</p>${s?`<b>${s.synced?'Last successful export '+new Date(s.synced).toLocaleString():'Waiting for Google authorization'}</b>
  <div class="row"><a class="btn" href="${esc(s.url)}" target="_blank" rel="noreferrer">Open sheet ↗</a>${btn('refreshSheet','Refresh status')}</div>
- <ol><li>Copy your private script below.</li><li>Open <a target="_blank" rel="noreferrer" href="https://script.google.com/home/projects/create"><b>Google Apps Script ↗</b></a> using an account with sheet edit access.</li><li>Replace the blank project code, save and run <b>connectSeatSphere</b>. Review and approve the requested access.</li><li>Refresh status here. Keep the script private.</li></ol>
+ <ol><li>Copy your private script below.</li><li>Open <a target="_blank" rel="noreferrer" href="https://script.google.com/home/projects/create"><b>Google Apps Script ↗</b></a> using an account with sheet edit access.</li><li>Replace the blank project code, save and run <b>connectSeatzo</b>. Review and approve the requested access.</li><li>Refresh status here. Keep the script private.</li></ol>
  <div class="row">${btn('copyScript','Copy private script','','primary')}${btn('sheetOff','Disconnect')}</div>`:form('sheetLink',input('url','Private Google Sheets URL',localStorage.ssSheetUrl||'','url'),'Prepare connection')}
- <small>Sync runs about once a minute. Keep the sheet private. The generated tab is managed by SeatSphere. Edits to its ticket rows will be replaced. Disconnecting stops access and keeps previous exports.</small></article>
+ <small>Sync runs about once a minute. Keep the sheet private. The generated tab is managed by Seatzo. Edits to its ticket rows will be replaced. Disconnecting stops access and keeps previous exports.</small></article>
  <article><h2>Stadium categories</h2><p>${esc(e.venue)} · ${esc(e.category)}</p>
  ${form('category',input('value','Category for this event',e.category,'text','maxlength=60'),'Save category')}
  <p>To import categories, add a tab named <b>Stadium Categories</b> with <b>Stadium</b> in A1 and <b>Category</b> in B1. Use exact stadium names. Matching rows override manual labels on sync.</p>
  ${(s?.pairs||[]).map(([k,v])=>`<small>${esc(k)} · ${esc(v)}</small>`).join('')}
- <hr><small>Use Dashboard to review and cancel tickets. Booking and entry decisions stay in SeatSphere. No QR or gate keys are exported.</small></article></div>`
+ <hr><small>Use Dashboard to review and cancel tickets. Booking and entry decisions stay in Seatzo. No QR or gate keys are exported.</small></article></div>`
 }
 async function copyScript(){
  const sheet=e.sheet.url.split('/d/')[1].split('/')[0];
@@ -132,9 +132,9 @@ function offers(){
 function offlinePass(t){
  return api('qr',{order:t.order,ticket:t.id}).then(r=>{
  if(!/^data:image\/png;base64,/.test(r.image))throw Error('QR unavailable. Use PDF instead.');
- const artwork='<svg xmlns="http://www.w3.org/2000/svg" width="720" height="960"><rect width="720" height="960" rx="32" fill="#081625"/><g font-family="Arial" fill="white" text-anchor="middle"><text x="360" y="80" font-size="36" fill="#79f4ca">SEATSPHERE</text><text x="360" y="145" font-size="26">'+esc(e.title.slice(0,37))+'</text><text x="360" y="196" font-size="24">'+esc(e.date)+' · '+esc(e.time)+' IST</text><rect x="100" y="225" width="520" height="520" fill="white"/><image x="120" y="245" width="480" height="480" href="'+r.image+'"/><text x="360" y="816" font-size="30">Gate '+gate(t.i)+' · '+label(t.seat)+'</text><text x="360" y="888" font-size="22">Reservation only · No venue entry</text></g></svg>';
+ const artwork='<svg xmlns="http://www.w3.org/2000/svg" width="720" height="960"><rect width="720" height="960" rx="32" fill="#081625"/><g font-family="Arial" fill="white" text-anchor="middle"><g transform="translate(204 31) scale(1.2)"><g transform="translate(6 4) skewX(-9)"><path fill="#B3FA55" d="M8 0H51Q58 0 58 7V16C49 16 49 28 58 28V37Q58 44 51 44H8Q1 44 1 37V28C10 28 10 16 1 16V7Q1 0 8 0Z"/><path fill="#081420" d="M46 8H24C12 8 9 22 21 24L33 26Q36 27 32 29H16L12 36H34C46 36 49 22 37 20L25 18Q22 17 26 15H42Z"/></g><g transform="translate(75 11) skewX(-9)" fill="#F5FAFF" fill-rule="evenodd"><path d="M27 0H10C-2 0-3 15 7 17L18 19Q21 20 18 23H2V30H19C31 30 32 15 22 13L11 11Q8 10 11 7H27Z"/><path d="M33 0H57V7H41V12H55V18H41V23H57V30H33Z"/><path d="M59 30L71 0H81L93 30H84L82 24H70L68 30ZM72 18H80L76 7Z"/><path d="M89 0H117V7H107V30H99V7H89Z"/><path fill="#B3FA55" d="M120 0H146V6L130 23H146V30H119V24L135 7H120Z"/><path fill="#B3FA55" d="M165 -1C187 -1 187 31 165 31C143 31 143 -1 165 -1ZM165 6.5C154 6.5 154 23.5 165 23.5C176 23.5 176 6.5 165 6.5Z"/></g></g><text x="360" y="145" font-size="26">'+esc(e.title.slice(0,37))+'</text><text x="360" y="196" font-size="24">'+esc(e.date)+' · '+esc(e.time)+' IST</text><rect x="100" y="225" width="520" height="520" fill="white"/><image x="120" y="245" width="480" height="480" href="'+r.image+'"/><text x="360" y="816" font-size="30">Gate '+gate(t.i)+' · '+label(t.seat)+'</text><text x="360" y="888" font-size="22">Reservation only · No venue entry</text></g></svg>';
  const img=new Image(),canvas=document.createElement('canvas');canvas.width=720;canvas.height=960;
- img.onload=()=>{canvas.getContext('2d').drawImage(img,0,0);canvas.toBlob(b=>b?download(b,'SeatSphere-'+t.id+'.png'):note('Use PDF instead'))};
+ img.onload=()=>{canvas.getContext('2d').drawImage(img,0,0);canvas.toBlob(b=>b?download(b,'Seatzo-'+t.id+'.png'):note('Use PDF instead'))};
  img.onerror=()=>note('Use PDF instead');img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(artwork)
  })
 }
@@ -180,7 +180,7 @@ async function connectSender(){
  const current=await ownerRequest('delivery');
  if(current.sender&&!confirm('Replace the current sender? The previous connection will stop.'))return;
  const {script}=await ownerRequest('delivery',{action:'connect'});
- pop(`<h2>Connect Gmail</h2><ol><li>Copy the private code below.</li><li>Open <a target="_blank" rel="noreferrer" href="https://script.google.com/home/projects/create"><b>Google Apps Script ↗</b></a> in your sending account.</li><li>Replace the default code, save, choose <b>connectSeatSphere</b> and click Run.</li><li>Review permissions and authorize sending. Return here and refresh the sender status.</li></ol><p>Starts sending pending reservations. Keep this project private. Never share this code or add it to GitHub.</p><textarea readonly aria-label="Private sender code" style="width:100%;height:110px"></textarea><button id="copySender" class="primary">Copy private code</button>`);
+ pop(`<h2>Connect Gmail</h2><ol><li>Copy the private code below.</li><li>Open <a target="_blank" rel="noreferrer" href="https://script.google.com/home/projects/create"><b>Google Apps Script ↗</b></a> in your sending account.</li><li>Replace the default code, save, choose <b>connectSeatzo</b> and click Run.</li><li>Review permissions and authorize sending. Return here and refresh the sender status.</li></ol><p>Starts sending pending reservations. Keep this project private. Never share this code or add it to GitHub.</p><textarea readonly aria-label="Private sender code" style="width:100%;height:110px"></textarea><button id="copySender" class="primary">Copy private code</button>`);
  const box=$('#sheet textarea');box.value=script;
  $('#copySender').onclick=async()=>{try{await navigator.clipboard.writeText(script);$('#copySender').textContent='Copied'}catch{box.select()}};
  $('dialog').addEventListener('close',()=>{box.value='';senderSettings().catch(x=>note(x.message))},{once:true})
@@ -325,7 +325,7 @@ function checkout(){
 function eventDate(d){return new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
 function inbox(){
  const active=e.mine.filter(t=>!t.cancelled);
- return `<div class="row spread"><h2>My tickets</h2><b>${active.length} active</b></div><p>${e.mailReady?'Send your PDF to your linked Google account.':'Download your PDF to keep a copy on this device.'}</p><div class="cards">`+e.mine.slice().reverse().map(t=>`<article class="ticketCard">
+ return `<div class="row spread"><h2>My tickets</h2><b>${active.length} active</b></div><p>${e.mailReady?'Send your PDF to your linked Google account.':'Download your PDF to keep a copy on this device.'}</p><div class="cards">`+e.mine.slice().reverse().map(t=>`<article class="ticketCard"><img class="szBrand" src="/seatzo.svg" alt="Seatzo">
  <div class="row spread"><small>ORDER ${esc(t.order.toUpperCase())}</small><span class="passState ${t.cancelled?'voided':''}">${t.cancelled?'Cancelled':t.entry?'Checked in':'Reserved'}</span></div>
  <h2>${esc(t.name)}</h2><small>${esc(e.title)} · ${eventDate(e.date)}</small>
  <div class="stub">${[['Stand',t.no],['Row',t.r+1],['Seat',t.c+1],['Gate',gate(t.i)]].map(([name,value])=>`<div><small>${name}</small><strong>${value}</strong></div>`).join('')}</div>
@@ -441,7 +441,7 @@ function render(){
  stop();
  const tabs=studio?['Dashboard','Manage','Sheets','Gate','Book','Inbox']:gateMode?['Gate']:['Book','Inbox'];
  if(!tabs.includes(tab)&&(tab!=='Checkout'||!e.own||gateMode))tab=tabs[0];
- $('#stage').innerHTML=`<small>${gateMode?'GATE OPERATIONS':e.admin?'EVENT MANAGEMENT':'SEATSPHERE'} / ${esc(e.category)}</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${eventDate(e.date)} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Share event')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
+ $('#stage').innerHTML=`<small>${gateMode?'GATE OPERATIONS':e.admin?'EVENT MANAGEMENT':'SEATZO'} / ${esc(e.category)}</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${eventDate(e.date)} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Share event')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
  $('nav').innerHTML=tabs.map(k=>btn('tab',tr(k),k,k===tab?'active':'')).join('');
  if(tab==='Checkout'&&e.own)checkout();else $('#panel').innerHTML=({Book:book,Inbox:inbox,Dashboard:()=>'<div id="stats"></div>',Sheets:sheets,Gate:scanner,Manage:settings}[tab]||book)();
  bindGuide();live()
@@ -500,10 +500,10 @@ async function action(a,v){
  if(a==='delete'&&confirm('Delete this event and all associated tickets?')){await api(a);const x=saved();delete x[id];localStorage.rooms=JSON.stringify(x);location.href='/admin'}
  const t=e.mine.find(x=>x.id===v);
  if(a==='route')route(t);
- if(a==='qr'){const r=await api('qr',{order:t.order,ticket:v});pop(`<h2>Gate ${gate(t.i)}</h2><p>${label(t.seat)}</p><img alt="Pass QR" src="${r.image}"><p class="scopeNotice">SeatSphere check-in only. Not valid for venue entry.</p><small>${t.code}</small>${btn('copy','Copy code',t.code)}`)}
- if(a==='pdf')download(await api('pdf',{order:v}),'SeatSphere-'+v+'.pdf');
+ if(a==='qr'){const r=await api('qr',{order:t.order,ticket:v});pop(`<h2>Gate ${gate(t.i)}</h2><p>${label(t.seat)}</p><img alt="Pass QR" src="${r.image}"><p class="scopeNotice">Seatzo check-in only. Not valid for venue entry.</p><small>${t.code}</small>${btn('copy','Copy code',t.code)}`)}
+ if(a==='pdf')download(await api('pdf',{order:v}),'Seatzo-'+v+'.pdf');
  if(a==='mail')await mail(v);
- if(a==='calendar')download(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//SeatSphere//Events//EN\r\nBEGIN:VEVENT\r\nUID:'+id+'@seatsphere\r\nDTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z\r\nDTSTART;TZID=Asia/Kolkata:'+e.date.replaceAll('-','')+'T'+e.time.replace(':','')+'00\r\nSUMMARY:'+e.title.replace(/[\\,;]/g,'\\$&')+'\r\nBEGIN:VALARM\r\nTRIGGER:-PT1H\r\nACTION:DISPLAY\r\nDESCRIPTION:SeatSphere\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'],{type:'text/calendar'}),'match.ics');
+ if(a==='calendar')download(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Seatzo//Events//EN\r\nBEGIN:VEVENT\r\nUID:'+id+'@seatzo\r\nDTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z\r\nDTSTART;TZID=Asia/Kolkata:'+e.date.replaceAll('-','')+'T'+e.time.replace(':','')+'00\r\nSUMMARY:'+e.title.replace(/[\\,;]/g,'\\$&')+'\r\nBEGIN:VALARM\r\nTRIGGER:-PT1H\r\nACTION:DISPLAY\r\nDESCRIPTION:Seatzo\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'],{type:'text/calendar'}),'match.ics');
  if(a==='image')imageScan();if(a==='camera')await camera();
  if(a==='print')print();
  if(a==='csv')download(new Blob(['Order,Name,Stand,Row,Seat,INR,Status\r\n'+e.records.map(t=>[t.order,'"'+t.name.replace(/^\s*[=+\-@]/,"'").replaceAll('"','""')+'"',t.no,t.r+1,t.c+1,t.price,t.entry?'Entered':t.cancelled?'Cancelled':'Active'].join(',')).join('\r\n')]),'reservations.csv')

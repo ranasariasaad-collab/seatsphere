@@ -60,7 +60,7 @@ async function pickStadium(st,date=S.date){
  const ev=room?{sections:show.stands}:await api('/event/'+st.id+'/'+date);if(id!==venueSeq)return;
  S.st=st;S.date=date;S.ev=ev;S.sec=null;S.sel.clear();S.mode='orbit';seatPanel.hidden=true;tw=null;exterior=false;
  savedViews.length=0;if(!sameVenue)build(st);setAudience();cam.fov=45;cam.updateProjectionMatrix();info();setLight(night);resetOrbit(true);
- document.title=st.name+' · SeatSphere';if(!room)history.replaceState(null,'','?s='+st.id);
+ document.title=st.name+' · Seatzo';if(!room)history.replaceState(null,'','?s='+st.id);
  }catch(e){if(id===venueSeq){$('#dt').value=S.date;toast(e.message);console.error(e)}}
  finally{if(id===venueSeq)$('#loading').hidden=true}
 }
@@ -341,16 +341,16 @@ async function googleButton(token,done){
     if(j.link){
      host.remove();$('.authLinks').hidden=true;
      $('#dialogTitle').textContent='Link your Google account';
-     $('#authForm').previousElementSibling.textContent='Enter your SeatSphere password once to link '+j.email+' and keep your tickets.';
-     $('#authForm').innerHTML='<label>SeatSphere password<input type="password" id="linkPassword" autocomplete="current-password" required></label><p id="er" role="alert"></p><button class="cta">Link and sign in</button>';
+     $('#authForm').previousElementSibling.textContent='Enter your Seatzo password once to link '+j.email+' and keep your tickets.';
+     $('#authForm').innerHTML='<label>Seatzo password<input type="password" id="linkPassword" autocomplete="current-password" required></label><p id="er" role="alert"></p><button class="cta">Link and sign in</button>';
      $('#authForm').onsubmit=e=>{e.preventDefault();finish(credential,$('#linkPassword').value)};
      const form=$('#authForm');
-     const reset=document.createElement('button');reset.type='button';reset.textContent='Forgot SeatSphere password?';reset.style.cssText='color:#ffda86;background:transparent;width:100%;padding:13px';
+     const reset=document.createElement('button');reset.type='button';reset.textContent='Forgot Seatzo password?';reset.style.cssText='color:#ffda86;background:transparent;width:100%;padding:13px';
      if(j.canReset)form.append(reset);
      reset.onclick=()=>{
-      $('#dialogTitle').textContent='Recover your SeatSphere account';
-      form.previousElementSibling.textContent='Google verified '+j.email+'. Choose a new SeatSphere password. This links Google, keeps your tickets and signs out other sessions. Never enter your Google password.';
-      form.innerHTML='<label>New SeatSphere password<input id="newPass" type="password" autocomplete="new-password" required minlength="10" placeholder="At least 10 characters"></label><label>Confirm new password<input id="confirmPass" type="password" required autocomplete="new-password"></label><p id="er" role="alert"></p><button class="cta">Reset and link Google</button>';
+      $('#dialogTitle').textContent='Recover your Seatzo account';
+      form.previousElementSibling.textContent='Google verified '+j.email+'. Choose a new Seatzo password. This links Google, keeps your tickets and signs out other sessions. Never enter your Google password.';
+      form.innerHTML='<label>New Seatzo password<input id="newPass" type="password" autocomplete="new-password" required minlength="10" placeholder="At least 10 characters"></label><label>Confirm new password<input id="confirmPass" type="password" required autocomplete="new-password"></label><p id="er" role="alert"></p><button class="cta">Reset and link Google</button>';
       form.onsubmit=evt=>{evt.preventDefault();const pwd=$('#newPass').value;if(pwd!==$('#confirmPass').value){$('#er').textContent='Passwords do not match.';return}finish(credential,undefined,pwd)};
       $('#newPass').focus()
      };
@@ -374,7 +374,7 @@ function authForm(mode,done,mobile=false,phone='',hint=''){
  mod(mobile?(phone?'Enter your code':'Use mobile number'):login?'Welcome back':'Create your account',
  '<p class="muted">'+(mobile?(phone?'Check messages for '+esc(phone):'We’ll send a verification code by SMS, if available.'):login?'Log in to manage your tickets.':'Choose seats and keep your tickets together.')+'</p><form id="authForm">'+(mobile?mobileFields:emailFields)+'<p id="er" role="alert"></p><button class="cta" id="go">'+(mobile?(phone?'Verify code':'Send code'):login?'Log in':'Sign up')+icon('right')+'</button></form><div class="authLinks">'+(login&&!mobile?'<div>New here? '+link('sw','Sign up')+'</div>':'')+(mobile?(phone?link('rs','Resend code'):'')+link('emailLink','Use email instead'):link('so',icon('phone')+'Use mobile number'))+'</div>','auth');
  const hero=document.createElement('div');hero.className='story';
- hero.innerHTML=$('.brand').outerHTML+'<div><span>SEATSPHERE &nbsp;/&nbsp; 3D TICKETING</span><h3>See the view.<br>Pick your seat.</h3></div>';
+ hero.innerHTML=$('.brand').outerHTML+'<div><span>SEATZO &nbsp;/&nbsp; 3D TICKETING</span><h3>See the view.<br>Pick your seat.</h3></div>';
  mc.prepend(hero);if(!mobile)googleButton(token,done);
  if(G&&innerWidth>900){try{R.render(sc,cam);hero.style.backgroundImage='linear-gradient(180deg,#040910b8,transparent 35%,#0309120a 50%,#030914f5),url('+cv.toDataURL('image/jpeg',.91)+')'}catch{}}
  const action=(id,fn)=>{const a=$(id);if(a)a.onclick=e=>{e.preventDefault();fn()}};

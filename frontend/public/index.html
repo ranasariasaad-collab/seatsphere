@@ -1,21 +1,21 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>3D Stadium Ticket Booking – Cricket &amp; Football Stadiums in India &amp; Worldwide | SeatSphere</title>
+<title>3D Stadium Ticket Booking – Cricket &amp; Football Stadiums in India &amp; Worldwide | Seatzo</title>
 <meta name="description" content="Pick your seat in an interactive 3D stadium. Book cricket and football tickets for stadiums across India and the world, preview the view from your seat and explore seating.">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070e17">
 <link rel="canonical" href="{{BASE}}/">
-<meta property="og:type" content="website"><meta property="og:site_name" content="SeatSphere"><meta property="og:url" content="{{BASE}}/">
-<meta property="og:title" content="SeatSphere – Book stadium tickets in 3D"><meta property="og:description" content="Explore cricket and football stadiums in India and worldwide in 3D, choose your seat and book.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Seatzo"><meta property="og:url" content="{{BASE}}/">
+<meta property="og:title" content="Seatzo – Book stadium tickets in 3D"><meta property="og:description" content="Explore cricket and football stadiums in India and worldwide in 3D, choose your seat and book.">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"SeatSphere","url":"{{BASE}}/"},{"@type":"WebSite","name":"SeatSphere","url":"{{BASE}}/"}]}</script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 42'%3E%3Crect width='46' height='42' rx='10' fill='%23070e17'/%3E%3Cg transform='rotate(-18 23 21)' stroke='%23d3fc50' stroke-width='3.7' fill='none'%3E%3Cellipse cx='23' cy='14' rx='19' ry='7'/%3E%3Cpath d='M4 15l3 13c2 9 30 9 32 0l3-13M6 22c1 9 32 9 34 0'/%3E%3C/g%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Seatzo","url":"{{BASE}}/"},{"@type":"WebSite","name":"Seatzo","url":"{{BASE}}/"}]}</script>
+
 <link rel="preload" as="fetch" href="/api/stadiums" crossorigin>
 <link rel="stylesheet" href="/theme.css">
-<link rel="manifest" href="/manifest.json"></head><body>
+<link rel="manifest" href="/manifest.json"><link rel="icon" type="image/svg+xml" href="/seatzo-mark.svg"><link rel="apple-touch-icon" href="/icon192.png"><link rel="stylesheet" href="/seatzo.css"></head><body>
 <canvas id="c" aria-label="Interactive stadium. Drag to orbit and tap a stand to open its seats."></canvas>
 <div id="shade"></div>
 <header class="top">
- <div class="brand" style="cursor:pointer" tabindex="0" role="link" title="Browse events" onclick="location.href='/events'" onkeydown="if(event.key==='Enter')this.click()"><svg viewBox="0 0 46 42" fill="none" stroke="currentColor" stroke-width="3.7"><g transform="rotate(-18 23 21)"><ellipse cx="23" cy="14" rx="19" ry="7"/><path d="M4 15l3 13c2 9 30 9 32 0l3-13M6 22c1 9 32 9 34 0"/></g></svg>Seat<span>Sphere</span></div>
+ <div class="brand" style="cursor:pointer" tabindex="0" role="link" title="Browse events" onclick="location.href='/events'" onkeydown="if(event.key==='Enter')this.click()"><img class="szBrand" src="/seatzo.svg" alt="Seatzo" width="150" height="30"></div>
  <div class="chooser"><button id="pick"><i data-icon="search"></i><span>Change stadium</span><i data-icon="down"></i></button><label class="date"><i data-icon="calendar"></i><span id="day">Match date</span><input id="dt" type="date" aria-label="Match date"></label></div>
  <div id="acct"></div>
 </header>

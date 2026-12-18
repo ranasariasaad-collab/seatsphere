@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { spawn } = require('node:child_process')
 
-test('SeatSphere serves the split frontend, API and owner sign-in', async t => {
+test('Seatzo serves the split frontend, API and owner sign-in', async t => {
   const port = 44000 + Math.floor(Math.random()*1000)
   const child = spawn(process.execPath, [require.resolve('./server')], {
     env: {...process.env, PORT:String(port), BASE_URL:'http://localhost:'+port,
