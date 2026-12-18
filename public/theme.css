@@ -344,3 +344,7 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 @media(max-width:480px){#featured a{gap:6px}#featured strong{font-size:13px}#featured small{font-size:10px}#featured b{font-size:12px;padding:9px 7px}#featured button{width:26px}}
 @media(max-height:510px){#featured time,#featured small{display:none}#featured{padding:1px}#featured button{height:30px}#featured b{padding:4px}}
 
+
+/* Show the insertion caret only where text can be edited. */
+:root { caret-color: transparent; }
+:read-write { caret-color: auto; }

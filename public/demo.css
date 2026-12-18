@@ -145,3 +145,7 @@ footer a{font-weight:700;color:#e6f2ff}
 
 
 #stage>small{text-transform:uppercase}
+
+/* Show the insertion caret only where text can be edited. */
+:root { caret-color: transparent; }
+:read-write { caret-color: auto; }
