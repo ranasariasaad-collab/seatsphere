@@ -158,7 +158,7 @@ if(a==='sheetRead'||a==='sheetAck'){
 
 if(a==='linkQR'){
  check(b.kind==='fan'||admin&&b.kind==='gate');
- const link=process.env.BASE_URL||'http://localhost:'+(process.env.PORT||3000);
+ const link=process.env.BASE_URL||process.env.RENDER_EXTERNAL_URL||'http://localhost:'+(process.env.PORT||3000);
  return res.json({image:await QR.toDataURL(link.replace(/\/$/,'')+'/events?id='+e.id+(b.kind==='gate'?'&gate=1#gate='+e.gate:''),{width:340})})
  }
  if(a==='gateKey'){check(admin);e.gate=id();audit('Gate link rotated')}

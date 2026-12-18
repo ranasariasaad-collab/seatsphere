@@ -1,7 +1,7 @@
 const express=require('express'),path=require('path'),fs=require('fs'),bcrypt=require('bcryptjs'),jwt=require('jsonwebtoken'),crypto=require('crypto');
 const PORT=process.env.PORT||3000,BRAND='Seatzo',PROD=process.env.NODE_ENV==='production';
 if(PROD&&!process.env.JWT_SECRET)throw new Error('Set JWT_SECRET');
-const SECRET=process.env.JWT_SECRET||'dev-secret-change-me',BASE=(process.env.BASE_URL||`http://localhost:${PORT}`).replace(/\/$/,'');
+const SECRET=process.env.JWT_SECRET||'dev-secret-change-me',BASE=(process.env.BASE_URL||process.env.RENDER_EXTERNAL_URL||`http://localhost:${PORT}`).replace(/\/$/,'');
 const DEV_OTP=process.env.OTP_DEV==='true'||(!PROD&&!process.env.SMS_PROVIDER),DEMO=process.env.DEMO_SOLD!=='false'; // DEMO_SOLD=false → no fake sold seats
 // ---------- database: Postgres when DATABASE_URL is set (hosting), otherwise SQLite file (localhost) ----------
 let Q;
