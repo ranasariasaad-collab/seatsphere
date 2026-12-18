@@ -140,14 +140,17 @@ function offlinePass(t){
 }
 
 function fanHome(){
- $('#stage').innerHTML='<small>LIVE EVENTS   /   INDIA & WORLDWIDE</small><h1>Find your next match.</h1><p>Choose an event and see the view from your seat. All times are in IST.</p><a href="/">Explore stadiums ↗</a>';
- $('#panel').innerHTML=`<div class="fields"><input id="searchEvents" type="search" aria-label="Search events" placeholder="Search match, venue or city"><select id="sportFilter" aria-label="Event category"><option value="">All categories</option></select></div><div class="row spread"><span id="summary" role="status">Loading events…</span>${btn('refreshEvents','Refresh')}</div><div class="cards" id="upcoming"></div><hr><h2>Recently opened</h2><div class="cards">${Object.entries(saved()).reverse().filter(([k])=>/^[a-f0-9]{32}$/.test(k)).map(([k,v])=>'<article><h2>'+(localStorage['fav'+k]?'★ ':'')+esc(v)+'</h2><div class="row"><a class="btn" href="?id='+k+'">Open event</a><a class="btn" href="?id='+k+'&tab=Inbox">My tickets</a></div></article>').join('')||'<small>Your recent events and tickets will appear here.</small>'}</div>`;
+ document.body.classList.add('discover');
+ $('#stage').innerHTML='<small>SEATZO / EVENTS</small><h1>Find your<br>next <em>match.</em></h1><a href="/">Explore stadiums in 3D ↗</a>';
+ const venues=[['wembley-stadium','Wembley Stadium','London'],['eden-gardens','Eden Gardens','Kolkata'],['santiago-bernabeu','Santiago Bernabéu','Madrid']];
+ const recent=Object.entries(saved()).reverse().filter(([k])=>/^[a-f0-9]{32}$/.test(k)).map(([k,v])=>'<article><h2>'+(localStorage['fav'+k]?'★ ':'')+esc(v)+'</h2><div class="row"><a class="btn" href="?id='+k+'">Open event</a><a class="btn" href="?id='+k+'&tab=Inbox">My tickets</a></div></article>').join('');
+ $('#panel').innerHTML=`<div class="eventSearch"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="searchEvents" type="search" aria-label="Search events" placeholder="Search match, venue or city"><select id="sportFilter" aria-label="Event category"><option value="">All categories</option></select></div><div class="eventHeading"><div><h2>Upcoming events</h2><span id="summary" role="status">Loading events...</span></div><button id="refreshEvents">Refresh</button></div><div class="cards" id="upcoming"></div>${recent?'<h2>Recently opened</h2><div class="cards">'+recent+'</div>':''}<h2>Explore stadiums</h2><div class="venues">${venues.map(([id,name,city])=>'<a href="/?s='+id+'"><img src="/venues/'+id+'.webp" alt=""><i>3D ↗</i><b>'+name+'</b><small>'+city+'</small></a>').join('')}</div>`;
  const query=$('#searchEvents'),filter=$('#sportFilter');
  let events=[],pending=false;
  function draw(){
   const matches=events.filter(x=>(!filter.value||x.category===filter.value)&&[x.title,x.venue,x.category,x.city].join(' ').toLowerCase().includes(query.value.trim().toLowerCase()));
-  $('#summary').textContent=matches.length+' upcoming · Updated '+new Date().toLocaleTimeString();
-  $('#upcoming').innerHTML=matches.map(x=>`<article class="listing"><img class="venueShot" loading="lazy" alt="3D venue preview" src="/venues/${encodeURIComponent(x.stadium)}.webp">${matchBadge(x)}<div class="row spread"><b>${new Date(x.date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · ${x.time} IST</b><small>${esc(x.category)}${x.age?' · 18+':''}</small></div><h2>${esc(x.title)}</h2><p>${esc(x.venue)} · ${esc(x.city)}</p><strong>${x.available?'From '+rs(x.price):'Sold out'}</strong><small>${x.available.toLocaleString('en-IN')} seats available</small><div class="row"><a class="btn primary" href="?id=${x.id}">${x.available?'Book tickets':'Join waitlist'}</a><a class="btn" href="/?room=${x.id}">3D preview ↗</a></div></article>`).join('')||'<article><h2>'+(events.length?'No matches':'No upcoming events')+'</h2><p>'+(events.length?'Try another category or search term.':'New events will appear here automatically.')+'</p></article>';countdown()
+  $('#summary').textContent=matches.length+' upcoming · All times in IST';
+  $('#upcoming').innerHTML=matches.map(x=>`<article class="listing"><img class="venueShot" loading="lazy" alt="3D venue preview" src="/venues/${encodeURIComponent(x.stadium)}.webp">${matchBadge(x)}<div class="row spread"><b>${new Date(x.date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} · ${x.time} IST</b><small>${esc(x.category)}${x.age?' · 18+':''}</small></div><h2>${esc(x.title)}</h2><p>${esc(x.venue)} · ${esc(x.city)}</p><strong>${x.available?'From '+rs(x.price):'Sold out'}</strong><small>${x.available.toLocaleString('en-IN')} seats available</small><div class="row"><a class="btn primary" href="?id=${x.id}">${x.available?'Book tickets':'Join waitlist'}</a><a class="btn" href="/?room=${x.id}">3D preview ↗</a></div></article>`).join('')||'<article class="emptyDates"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 2v6m8-6v6M8 15h4"/></svg><div><h2>'+(events.length?'No matches':'No events scheduled yet')+'</h2><p>'+(events.length?'Try another category or search term.':'New events will appear here automatically.')+'</p></div></article>';countdown()
  }
  async function refresh(){
   if(document.hidden||pending)return;
@@ -164,7 +167,7 @@ function fanHome(){
   }catch{$('#summary').textContent='Update failed. Tap Refresh.'}finally{pending=false}
  }
  query.oninput=filter.onchange=draw;
- $('[data-a=refreshEvents]').onclick=refresh;refresh();setInterval(refresh,12000);document.addEventListener('visibilitychange',refresh)
+ $('#refreshEvents').onclick=refresh;refresh();setInterval(refresh,12000);document.addEventListener('visibilitychange',refresh)
 }
 
 

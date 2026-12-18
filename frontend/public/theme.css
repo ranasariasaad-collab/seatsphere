@@ -470,3 +470,10 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 .qrPass img{width:min(100%,48dvh);height:auto;border-radius:9px;image-rendering:pixelated}
 .qrPass small{display:block;margin:10px auto 16px;color:#ccd7e6}
 .qrPass strong{font-size:18px}
+
+.homeNav{display:flex;align-items:center;gap:clamp(12px,2vw,32px)}
+.homeNav .eventLink{display:inline-flex;align-items:center;min-height:38px;font:800 14px Manrope;color:white;white-space:nowrap}
+.homeNav .eventLink:hover,.homeNav .eventLink:focus-visible{color:var(--lime)}
+@media(max-width:940px){.homeNav{gap:12px}.homeNav .eventLink{font-size:12px}.homeNav .szBrand{width:105px}}
+@media(max-width:400px){.homeNav .szBrand{width:88px}.homeNav{gap:9px}#acct{gap:8px}}
+@media(max-height:500px) and (orientation:landscape){.homeNav .szBrand{width:78px}.homeNav{gap:7px}}
