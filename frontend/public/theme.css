@@ -477,3 +477,9 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 @media(max-width:940px){.homeNav{gap:12px}.homeNav .eventLink{font-size:12px}.homeNav .szBrand{width:105px}}
 @media(max-width:400px){.homeNav .szBrand{width:88px}.homeNav{gap:9px}#acct{gap:8px}}
 @media(max-height:500px) and (orientation:landscape){.homeNav .szBrand{width:78px}.homeNav{gap:7px}}
+
+body .homeNav a.eventLink,body.fans header a[href="/events"]{display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1;min-height:38px;border:1px solid #ffffff38;border-radius:22px;background:#151d29ea;padding:0 14px;color:#f5f7ff;font:800 13px Manrope,M,sans-serif;text-decoration:none;transition:background .18s,color .18s}
+body .homeNav a.eventLink:hover,body .homeNav a.eventLink:focus-visible,body.fans header a[href="/events"]:hover,body.discover.fans header a[href="/events"]{background:#bbfa53;color:#101822;border-color:#bbfa53;text-decoration:none}
+body .homeNav a.eventLink:before,body.fans header a[href="/events"]:before{content:'';width:17px;height:17px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v2m0 4v2m0 4v2'/%3E%3C/svg%3E") center/contain no-repeat}
+@media(max-width:620px){body .homeNav a.eventLink,body.fans header a[href="/events"]{font-size:12px;padding:0 10px;gap:5px;min-height:34px}}
+@media(max-width:360px){body .homeNav a.eventLink:before{display:none}body .homeNav a.eventLink{padding:0 8px}}
