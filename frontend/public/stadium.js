@@ -692,6 +692,20 @@ function build(st){
  boundaryGeo.setAttribute('color',new THREE.Float32BufferAttribute(inks,3));
  const outlines=new THREE.LineSegments(boundaryGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.88,depthTest:false,depthWrite:false}));
  outlines.renderOrder=90;G.add(outlines);G.userData.sectionEdges=outlines;
+ // Share the actual pick geometry so the illuminated outline follows each venue.
+ const hover=new THREE.Mesh(meshes[0].geometry,new THREE.ShaderMaterial({
+  transparent:true,depthTest:false,depthWrite:false,side:DS,
+  uniforms:{ink:{value:new THREE.Color(0xb3fa55)}},
+  vertexShader:'varying vec2 cell;void main(){cell=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec2 cell;uniform vec3 ink;
+    void main(){
+     vec2 p=vec2(cell.x*20.,cell.y);
+     vec2 edge=abs(p-floor(p+.5))/max(fwidth(p),vec2(.00001));
+     float line=1.-smoothstep(1.,2.,min(edge.x,edge.y));
+     gl_FragColor=vec4(mix(ink,vec3(1.),line*.45),.38+.62*line);
+    }`
+ }));
+ hover.visible=false;hover.renderOrder=95;G.add(hover);G.userData.hover=hover;
  paint();resize();
  const venue=G;
  const prepare=()=>{
@@ -706,7 +720,15 @@ function fit(){
  return O.scale*(exterior?Math.max(2.06,2.9/aspect):Math.max(innerHeight<560?3.54:3.01,2.97/aspect))
 }
 function paint(){
- for(const m of meshes){const i=m.userData.i;m.material.color.set(S.mode==='orbit'&&i===S.sec?0xffb045:i===hov?0x88ffdc:m.userData.tint||(m.userData.i>=40?0xffedb8:0xffffff))}
+ const glow=G?.userData.hover;
+ if(glow){
+  glow.visible=hov!=null&&mapVisible();
+  if(glow.visible){
+   glow.geometry=meshes[hov].geometry;
+   glow.material.uniforms.ink.value.set(hov>=40?0xffcb46:0xb3fa55)
+  }
+ }
+ for(const m of meshes){const i=m.userData.i;m.material.color.set(S.mode==='orbit'&&i===S.sec?0xffb045:m.userData.tint||(m.userData.i>=40?0xffedb8:0xffffff))}
 }
 function setChairs(on){
  document.body.classList.remove('panorama');document.body.classList.toggle('inside',on);detailRows();G.userData.sky.visible=on;sc.fog.density=on?.00118:.00018;for(const [i,m] of far.entries())m.visible=on&&meshes[i].visible;
@@ -882,22 +904,24 @@ function fly(pos,lk,fov,dur){
 // Approach over the pitch, turn along the selected row, then settle at eye height.
 const easeWindow=(t,a,b)=>{const k=unit((t-a)/(b-a));return k*k*(3-2*k)};
 function flyToStand(i,r,c){
+ clearHover();
  const instant=reduceMotion();
- focusSeat(i,r,c,instant?.01:1.78);
+ focusSeat(i,r,c,instant?.01:1.48);
  if(instant){document.body.classList.remove('approaching');return}
  const seat=tw.p1,top=G.userData.top;
  const inward=V(-seat.x,0,-seat.z).normalize();
  const across=V(-inward.z,0,inward.x);
  if(across.dot(tw.p0)<0)across.negate();
- const high=V(0,Math.max(top+20,tw.p0.y*.26),0);
+ const high=tw.p0.clone().multiplyScalar(.34).addScaledVector(seat,.48);
+ high.y=Math.max(top+23,tw.p0.y*.53);
  // Keep the sightline off the vertical axis when tapping a stand directly below.
  const alignment=Math.max(0,-inward.dot(tw.p0)/Math.max(1,Math.hypot(tw.p0.x,tw.p0.z)));
  high.addScaledVector(across,alignment*alignment*Math.min(92,A.b+18));
- const aisle=seat.clone().multiplyScalar(.22).addScaledVector(across,Math.min(20,top*.55));
+ const aisle=seat.clone().multiplyScalar(.65).addScaledVector(across,Math.min(13,top*.38));
  aisle.y=seat.y+Math.max(7,(top-seat.y)*.6);
  // Aim at the chosen block first, then turn towards the playing surface.
  const mark=new THREE.Mesh(meshes[i].geometry,new THREE.MeshBasicMaterial({
-  color:0x65ffce,transparent:true,opacity:.48,side:DS,depthWrite:false,blending:THREE.AdditiveBlending
+  color:i>=40?0xffcb46:0xb3fa55,transparent:true,opacity:.48,side:DS,depthWrite:false,blending:THREE.AdditiveBlending
  }));
  mark.position.y=1.25;mark.renderOrder=4;G.add(mark);
  let path=new THREE.CubicBezierCurve3(tw.p0,high,aisle,seat);
@@ -919,7 +943,7 @@ function advanceFlight(f,now){
  // Avoid jumping past the stand if the GPU pauses for shader compilation.
  f.elapsed+=Math.min(dt,100);
  const t=Math.min(1,f.elapsed/f.d);
- const u=easeWindow(t,0,1);
+ const u=t*t*(3-2*t);
  f.p1.lerp(f.target,t===1?1:1-Math.exp(-dt/58));
  f.route.getPoint(u,cam.position);
  look.lerpVectors(f.l0,f.p1,easeWindow(t,0,.48));
@@ -971,14 +995,39 @@ addEventListener('resize',resize);resize();
 const RC=new THREE.Raycaster(),M=new THREE.Vector2();
 function mapVisible(){return S.mode==='orbit'&&!tw&&!exterior&&O.ph<1.04}
 function pick(e){if(!G||!mapVisible())return null;const b=cv.getBoundingClientRect();M.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);RC.setFromCamera(M,cam);const h=RC.intersectObjects(meshes)[0];if(h&&RC.intersectObjects(G.userData.mediaFaces||[])[0]?.distance<h.distance)return null;return h?h.object.userData.i:null}
-cv.addEventListener('pointerdown',e=>{drag=true;moved=0;px=e.clientX;py=e.clientY;lastT=performance.now();cv.setPointerCapture(e.pointerId);if(pts.size)moved=100});
+function clearHover(){
+ if(hov!=null){hov=null;paint()}
+ $('#tag').hidden=true;cv.style.cursor='grab'
+}
+function highlightStand(e){
+ const i=pick(e),tag=$('#tag');
+ if(i==null){clearHover();return}
+ if(i!==hov||tag.hidden){
+  hov=i;paint();
+  const stand=S.ev.sections[i],price=Math.min(...stand.rowPrices);
+  tag.replaceChildren();
+  const number=document.createElement('strong'),name=document.createElement('b'),cost=document.createElement('span');
+  number.textContent='SECTION '+stand.no;
+  name.textContent=stand.name;
+  cost.textContent='From '+money(price)+' per seat';
+  tag.append(number,name,cost);tag.classList.toggle('premium',stand.t===2);
+  tag.hidden=false;cv.style.cursor='pointer';
+  tag.w=tag.offsetWidth;tag.h=tag.offsetHeight
+ }
+ const x=e.clientX+tag.w+24<innerWidth?e.clientX+16:e.clientX-tag.w-16;
+ const y=e.clientY-tag.h-14>10?e.clientY-tag.h-14:e.clientY+16;
+ tag.style.transform='translate3d('+Math.max(8,Math.min(innerWidth-tag.w-8,x))+'px,'+Math.max(8,Math.min(innerHeight-tag.h-8,y))+'px,0)'
+}
+cv.addEventListener('pointerdown',e=>{clearHover();drag=true;moved=0;px=e.clientX;py=e.clientY;lastT=performance.now();cv.setPointerCapture(e.pointerId);if(pts.size)moved=100});
 cv.addEventListener('pointermove',e=>{if(drag&&pts.size<2){const dx=e.clientX-px,dy=e.clientY-py;moved+=Math.abs(dx)+Math.abs(dy);px=e.clientX;py=e.clientY;lastT=performance.now();
   if(tw?.route)return;
   if(S.mode==='orbit'&&!tw){O.th-=dx*.006;O.ph=Math.max(.25,Math.min(exterior?1.49:1.28,O.ph-dy*.005))}else{yaw.x=yaw.x+dx*.005;yaw.y=Math.max(-1,Math.min(1.18,yaw.y+dy*.004))}return}
- if(!mapVisible()||e.pointerType==='touch')return;const i=pick(e),tg=$('#tag');if(i!==hov){hov=i;paint()}
- if(i==null||e.pointerType==='touch'){tg.hidden=true;cv.style.cursor='grab'}
- else{const s=S.ev.sections[i];tg.hidden=false;tg.style.left=Math.min(e.clientX+12,innerWidth-223)+'px';tg.style.top=(e.clientY-40)+'px';tg.textContent=s.no+' · '+s.name+' · '+money(s.price);cv.style.cursor='pointer'}});
-cv.addEventListener('pointerleave',()=>{hov=null;$('#tag').hidden=true;paint()});
+ if(mapVisible()&&e.pointerType!=='touch')highlightStand(e)
+});
+cv.addEventListener('pointerleave',clearHover);
+cv.addEventListener('wheel',clearHover,{passive:true});
+window.addEventListener('blur',clearHover);
+window.addEventListener('resize',clearHover);
 cv.addEventListener('pointercancel',()=>{drag=false;moved=99});
 cv.addEventListener('pointerup',e=>{drag=false;if(tw?.route&&moved<8){tw.elapsed=tw.d;return}if(moved<8&&pts.size<=1&&S.mode==='seat'){previewChair(e);return}if(moved<8&&S.mode==='orbit'&&!tw&&!exterior&&pts.size<=1){
  let i=pick(e);
@@ -1392,7 +1441,7 @@ function markers(){
    pressTag.style.left=Math.round(x)+'px';pressTag.style.top=Math.round(y)+'px';pressTag.hidden=false
   }
  }
- if(!mapVisible()){$('#tag').hidden=true;if(hov!==null){hov=null;paint()}}
+ if(!mapVisible())clearHover()
 }
 $('#dayMode').onclick=()=>setLight(false);$('#nightMode').onclick=()=>setLight(true);
 $('#reset').onclick=()=>resetOrbit();$('#exterior').onclick=()=>resetOrbit(false,!exterior);
