@@ -14,12 +14,21 @@ services:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
-        value: "24.20.0"
+        value: "24"
       - key: DATABASE_URL
-        sync: false
+        fromService:
+          type: web
+          name: seatsphere
+          envVarKey: DATABASE_URL
       - key: GOOGLE_CLIENT_ID
-        sync: false
+        fromService:
+          type: web
+          name: seatsphere
+          envVarKey: GOOGLE_CLIENT_ID
       - key: JWT_SECRET
-        sync: false
+        fromService:
+          type: web
+          name: seatsphere
+          envVarKey: JWT_SECRET
       - key: DEMO_SOLD
         value: "false"
