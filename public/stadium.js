@@ -1206,7 +1206,7 @@ function updateAppearance(){
  data.studio.visible=mediaView;data.sky.visible=inside||exterior||O.ph>1.17;
  sc.fog.density=inside?(night?.0017:.00115):exterior?.00132:.00038;
  for(const o of roof){o.material.opacity=inside||exterior?.97:.105;o.material.depthWrite=inside||exterior}
- if(inside||exterior){$('#vipPin').hidden=$('#pressPin').hidden=true;$('#tag').hidden=true}
+ if(inside||exterior){standPins.hidden=true;$('#vipPin').hidden=$('#pressPin').hidden=true;$('#tag').hidden=true}
 }
 function resetOrbit(instant=false,outside=false){
  if(!G||S.mode!=='orbit')return;
@@ -1215,17 +1215,63 @@ function resetOrbit(instant=false,outside=false){
  if(instant||reduceMotion()){removeMark(tw);tw=null;cam.position.copy(orbitPos());look.set(0,O.y,0);cam.fov=45;cam.updateProjectionMatrix()}
  else {fly(orbitPos(),V(0,O.y,0),45,.88);tw.lift=G.userData.top*.82}
 }
+// Reuse projected labels and reserve room for the existing map controls.
+const standPins=document.createElement('div');
+standPins.id='standPins';
+$('.orbit').append(standPins);
+const pins=[];
+let labelledEvent=null;
+const tierInk=['#62f3cd','#94bdff','#ffda73'];
+function labelStands(w,h,occupied){
+ if(tw||!S.ev){standPins.hidden=true;return}
+ if(labelledEvent!==S.ev){
+  labelledEvent=S.ev;
+  pins.length=0;standPins.replaceChildren();
+  for(const s of S.ev.sections.slice(0,40)){
+   const el=document.createElement('button');
+   el.className='standLabel';el.hidden=true;el.style.setProperty('--ink',tierInk[s.t]);
+   el.textContent=(s.t?'Upper ':'Lower ')+s.no;
+   el.title=s.name+' · From '+money(s.price);
+   el.setAttribute('aria-label',el.textContent+' · '+el.title);
+   el.onclick=()=>selectSec(s.i);
+   el.onpointerenter=ev=>{if(ev.pointerType==='mouse'){hov=s.i;paint()}};
+   el.onpointerleave=()=>{hov=null;paint()};
+   standPins.append(el);
+   pins.push({el,anchor:rowPoint(s.i,s.t?7:3,6,1),v:new THREE.Vector3()})
+  }
+ }
+ standPins.hidden=false;
+ const small=w<760,half=small?35:43;
+ const intersects=(x,y)=>occupied.some(r=>Math.abs(r.x-x)<half+r.w+5&&Math.abs(r.y-y)<r.h+20);
+ occupied.push({x:35,y:h*.49,w:52,h:30},{x:w-28,y:h*.5,w:34,h:128});
+ if($('#eventLayers'))occupied.push({x:44,y:h*.48+93,w:48,h:65});
+ const limit=small?6:12;
+ let n=0;
+ for(const k of [0,5,10,15,2,7,12,17,4,9,14,19,1,6,11,16,3,8,13,18]){
+  for(const j of [0,1]){
+   const index=k+20*((k+j)%2),{el,v,anchor}=pins[index];
+   v.copy(anchor).project(cam);
+   const x=Math.round((v.x+1)*w/2),y=Math.round((1-v.y)*h/2);
+   const visible=n<limit&&v.z<1&&v.z>-1&&x>half+5&&x<w-half-5&&y>(h<540?99:small?208:180)&&y<h-(h<540?76:small?154:128)&&!intersects(x,y);
+   if(el.hidden===visible)el.hidden=!visible;
+   if(!visible)continue;
+   occupied.push({x,y,w:half,h:17});n++;
+   el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)'
+  }
+ }
+}
+
 function markers(){
  if(!G||S.mode!=='orbit'||exterior)return;
  const w=cv.clientWidth,h=cv.clientHeight;
- const put=(name,p)=>{
+ const occupied=[];const put=(name,p)=>{
  const el=$(name),v=p.clone().project(cam),x=(v.x+1)*w/2,y=(1-v.y)*h/2;
  el.hidden=!!tw||v.z>1||x<32||x>w-32||y<(w<700?136:100)||y>h-98;
- if(!el.hidden)el.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0) translate(-50%,-100%)'
+ if(!el.hidden)occupied.push({x,y:y-17,w:name==='#vipPin'?52:w<700?23:65,h:21});if(!el.hidden)el.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0) translate(-50%,-100%)'
  };
  const theta=O.th-.54;
  const i=((Math.floor(theta/TAU*20)%20)+20)%20+40;$('#vipPin').dataset.i=i;
- put('#vipPin',rowPoint(i,1,4,1.6));put('#pressPin',G.userData.booth);
+ const vip=$('#vipPin');if(vip.lastChild.nodeType===3)vip.lastChild.nodeValue='VIP '+S.ev.sections[i].no;put('#vipPin',rowPoint(i,1,4,1.6));put('#pressPin',G.userData.booth);labelStands(w,h,occupied);
 }
 $('#vipPin').onclick=()=>selectSec(+$('#vipPin').dataset.i);
 $('#pressPin').onclick=()=>{

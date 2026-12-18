@@ -50,7 +50,7 @@ function info(){
  document.querySelectorAll('[data-tier]').forEach(b=>{
  const tier=+b.dataset.tier,price=Math.min(...S.ev.sections.filter(x=>x.t===tier).map(x=>x.price));
  b.querySelector('small').textContent='From '+money(price);
- if(tier<2)b.style.setProperty('--tier',colors[tier])
+ if(tier<2)b.style.setProperty('--tier',tierInk[tier])
  });
 }
 async function pickStadium(st,date=S.date){
@@ -91,7 +91,7 @@ $('#list').onclick=()=>showSections(-1);
 document.querySelectorAll('[data-tier]').forEach(b=>b.onclick=()=>showSections(+b.dataset.tier));
 function showSections(filter){
  if(!S.ev)return;
- mod('Choose a stand','<p class="muted">'+esc(S.st.name)+' · '+shortDate(S.date)+'</p><div class="tabs">'+['All','Upper','Lower','VIP'].map((t,i)=>'<button data-filter="'+[-1,1,0,2][i]+'" aria-pressed="'+(filter===[-1,1,0,2][i])+'">'+t+'</button>').join('')+'</div><div id="stands">'+S.ev.sections.filter(s=>filter<0||s.t===filter).sort((x,y)=>x.price-y.price||x.no-y.no).map(s=>'<button class="row '+(s.t===2?'gold':'')+'" data-i="'+s.i+'"><strong>'+s.no+'</strong><span>'+esc(s.name)+'<small>'+dimOf(s.i)[0]+' rows</small></span><b>'+money(s.price)+'<small>onwards</small></b>'+icon('right')+'</button>').join('')+'</div>','sections');
+ mod('Choose a stand','<p style="font-size:13px;line-height:1.8"><b style="color:#62f3cd">101–120 · Lower</b> — close to the field<br><b style="color:#94bdff">201–220 · Upper</b> — wider stadium view<br><b style="color:#ffda73">301–320 · VIP</b> — premium suites</p><p class="muted">'+esc(S.st.name)+' · '+shortDate(S.date)+'</p><div class="tabs">'+['All','Upper','Lower','VIP'].map((t,i)=>'<button data-filter="'+[-1,1,0,2][i]+'" aria-pressed="'+(filter===[-1,1,0,2][i])+'">'+t+'</button>').join('')+'</div><div id="stands">'+S.ev.sections.filter(s=>filter<0||s.t===filter).sort((x,y)=>x.price-y.price||x.no-y.no).map(s=>'<button class="row '+(s.t===2?'gold':'')+'" data-i="'+s.i+'"><strong>'+s.no+'</strong><span>'+esc(s.name)+'<small>'+dimOf(s.i)[0]+' rows</small></span><b>'+money(s.price)+'<small>onwards</small></b>'+icon('right')+'</button>').join('')+'</div>','sections');
  mc.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-filter'))return showSections(+b.dataset.filter);if(b.hasAttribute('data-i')){dismiss();selectSec(+b.dataset.i)}}
 }
 async function selectSec(i,target){
@@ -263,6 +263,23 @@ function acct(){
  const user=S.user;
  $('#acct').innerHTML=user?'<button id="mt">'+icon('ticket')+'My tickets</button><button id="profile" aria-label="Account menu" aria-expanded="false">'+esc(user.name.trim()[0]?.toUpperCase()||'A')+'</button><div id="profileMenu" hidden><strong>'+esc(user.name)+'</strong><button id="lo">Log out</button></div>':'<button id="li">Log in</button><button class="cta" id="su">Sign up</button>';
  if(user){
+  const menu=$('#profileMenu');
+ const item=(id,symbol,label)=>'<button id="'+id+'">'+icon(symbol)+label+'</button>';
+ menu.innerHTML='<strong>'+esc(user.name)+'</strong><small>'+esc(user.email||user.phone||'')+'</small>'+
+ item('myProfile','people','My profile')+item('allTickets','ticket','My tickets')+
+ item('myEvents','calendar','My events & saved tickets')+
+ (room?'':item('findVenue','search','Find a stadium'))+
+ item('standGuide','list','Stand guide & prices')+item('vipMenu','crown','VIP suites')+
+ item('toggleMode','sun','Switch day / night')+item('lo','right','Log out');
+ $('#myProfile').onclick=()=>mod('My profile','<div class="pass"><h3>'+esc(user.name)+'</h3><p>'+esc(user.email||'No email linked')+'</p><p>'+esc(user.phone||'No mobile number linked')+'</p></div>');
+ $('#allTickets').onclick=tickets;
+ $('#myEvents').onclick=()=>location.href='/demo.html';
+ if(!room)$('#findVenue').onclick=()=>$('#pick').click();
+ $('#standGuide').onclick=()=>showSections(-1);
+ $('#vipMenu').onclick=()=>showSections(2);
+ $('#toggleMode').onclick=()=>setLight(!night);
+ menu.onkeydown=ev=>{if(ev.key==='Escape'){$('#profile').click();$('#profile').focus()}};
+
  $('#mt').onclick=tickets;$('#profile').onclick=()=>{const m=$('#profileMenu');m.hidden=!m.hidden;$('#profile').setAttribute('aria-expanded',String(!m.hidden))};
  $('#lo').onclick=()=>{T=null;S.user=null;try{localStorage.removeItem('t')}catch{}acct();toast('Logged out')}
  }else{$('#li').onclick=()=>authForm('login');$('#su').onclick=()=>authForm('signup')}

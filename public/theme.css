@@ -318,3 +318,15 @@ hr{border:none;border-top:1px dashed #abc3d542;margin:16px 0}.spread{margin:6px 
 @media(max-width:600px){#chairHint{bottom:144px;font-size:10px}}
 @media(max-width:360px){.panorama #viewTools button{padding:0 6px;font-size:10px}}
 @media(max-height:500px) and (min-width:601px) and (max-width:715px){.panorama #viewTools button{padding:0 5px;font-size:10px}}
+
+.standLabel{position:fixed;left:0;top:0;z-index:2;display:flex;align-items:center;justify-content:center;white-space:nowrap;color:var(--ink);background:#071522ed;border:1px solid var(--ink);border-radius:7px;font:800 12px Manrope,Arial,sans-serif;padding:7px 9px;box-shadow:0 2px 7px #03111cb0}
+.standLabel:hover,.standLabel:focus-visible{color:#081521;background:var(--ink)}
+.inside #standPins,#standPins[hidden],.standLabel[hidden]{display:none}
+#profileMenu{width:min(282px,94vw);padding:14px 10px;background:#0d1727fa;max-height:calc(100dvh - 85px);overflow:auto;z-index:15}
+#profileMenu strong,#profileMenu small{display:block;padding:0 10px}#profileMenu small{color:#aec2d7;font-size:12px;padding-bottom:12px;border-bottom:var(--hair);margin-bottom:4px}
+#profileMenu button{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:43px;width:100%;padding:8px 10px;font-size:14px;text-align:left;border-radius:7px}
+#profileMenu button:hover,#profileMenu button:focus-visible{background:#223650}
+#profileMenu .icon{width:18px;height:18px;color:#91c9ed}
+#profileMenu #lo{color:#ffaca2;margin-top:4px;border-top:var(--hair)}#profileMenu #lo .icon{color:inherit}
+@media(max-width:759px){.standLabel{font-size:10px;padding:7px 5px}}
+
