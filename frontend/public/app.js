@@ -303,6 +303,23 @@ $('#quickSelect').onclick=()=>{
  wideView(false);drawSeats();
  seatPanel.querySelector('.current')?.scrollIntoView({block:'nearest'})
 };
+// Compare the two aisle ends along the curved seating row.
+function nearestExit(s,r,c){
+ if(s.t===2)return 1+Math.floor(s.p/5);
+ const [a,b]=rng(s.p),[d,h,w,rise]=steps[s.t],q=(r+.5)/10;
+ const at=t=>P(t,d+w*q,h+rise*q);
+ const start=a+(b-a)*(c+.5)/14;
+ function distance(end){
+  let last=at(start),sum=0;
+  for(let j=1;j<=12;j++){
+   const next=at(start+(end-start)*j/12);
+   sum+=last.distanceTo(next);last=next
+  }
+  return sum
+ }
+ const portal=distance(a-.008)<distance(b+.008)?(s.p+19)%20:s.p;
+ return 1+Math.floor(portal/5)
+}
 function drawSeats(initial=false){
  quickSeat();
  const s=S.ev.sections[S.sec],[rows,cols]=dimOf(s.i),vip=s.t===2;
@@ -322,7 +339,7 @@ function drawSeats(initial=false){
  html+='<small class="price">'+money(priceOf(s,r))+'</small>'
  }
  html+='</div><div class="pitch">'+(S.st.sport==='cricket'?'Cricket pitch':'Football pitch')+'</div><p class="help">'+(previewOnly?'Look around any seat without changing your tickets.':vip?'Premium seats in the gold middle tier.':'Front rows cost more. Choose up to 8 seats.')+'</p></div>';
- html+='<div class="buyBar">'+(S.sel.size?'<div class="chips">'+selected().map(x=>'<button data-remove="'+x.id+'" aria-label="Remove '+x.label+'">'+x.label+icon('close')+'</button>').join('')+'</div>':'')+'<div class="buyLine"><span><small>'+S.sel.size+' seat'+(S.sel.size===1?'':'s')+'</small><strong>'+money(total())+'</strong></span><button class="cta" id="buy" '+(!S.sel.size?'disabled':'')+'>Continue '+icon('right')+'</button></div></div>';
+ html+='<div class="buyBar">'+(S.sel.size?'<div class="chips">'+selected().map(x=>'<button data-remove="'+x.id+'" aria-label="Remove '+x.label+'">'+x.label+' &middot; Nearest exit '+nearestExit(s,x.r,x.c)+icon('close')+'</button>').join('')+'</div>':'')+'<div class="buyLine"><span><small>'+S.sel.size+' seat'+(S.sel.size===1?'':'s')+'</small><strong>'+money(total())+'</strong></span><button class="cta" id="buy" '+(!S.sel.size?'disabled':'')+'>Continue '+icon('right')+'</button></div></div>';
  seatPanel.innerHTML=html;$('#seatScroll').scrollTop=initial?0:prevScroll;
  showLocator(s);
  if(soldOut){
