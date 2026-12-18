@@ -882,7 +882,7 @@ function fly(pos,lk,fov,dur){
 // Approach over the pitch, turn along the selected row, then settle at eye height.
 const easeWindow=(t,a,b)=>{const k=unit((t-a)/(b-a));return k*k*(3-2*k)};
 function flyToStand(i,r,c){
- const instant=reduceMotion();if(G.userData.demoCrowd)G.userData.demoCrowd.visible=false;
+ const instant=reduceMotion();
  focusSeat(i,r,c,instant?.01:1.78);
  if(instant){document.body.classList.remove('approaching');return}
  const seat=tw.p1,top=G.userData.top;
@@ -943,7 +943,7 @@ function resolution(){
  if(R.getPixelRatio()!==ratio)R.setPixelRatio(ratio)
 }
 function frame(stamp){requestAnimationFrame(frame);if(document.hidden)return;
- if(!$('#modal').hidden&&!tw)return;
+ if(!$('#modal').hidden&&!tw&&!$('#modal').classList.contains('atmo'))return;
 
  const view=[S.mode,venueSeq,S.sec,preview?.r,preview?.c,yaw.x,yaw.y,cv.width,cv.height,cam.fov].join('/');
  if(!tw&&S.mode==='seat'&&previousView===view)return;
@@ -957,7 +957,7 @@ function frame(stamp){requestAnimationFrame(frame);if(document.hidden)return;
  if(hideDetail)for(const m of far)m.visible=false;
  if(G?.userData.fans)G.userData.fans.visible=matchMode&&!exterior&&!tw;
  if(G?.userData.suite)G.userData.suite.visible=S.mode==='seat'&&S.sec>=40&&(!tw?.route||tw.elapsed/tw.d>.88);
- if(G?.userData.sectionEdges)G.userData.sectionEdges.visible=S.mode==='orbit'&&!exterior&&!tw;
+ if(G?.userData.sectionEdges)G.userData.sectionEdges.visible=mapVisible();
  R.render(sc,cam);
  if(hideDetail)for(const [i,m] of far.entries())m.visible=meshes[i].visible;
  markers()}
@@ -970,12 +970,13 @@ function resize(){previousView="";
 }
 addEventListener('resize',resize);resize();
 const RC=new THREE.Raycaster(),M=new THREE.Vector2();
-function pick(e){if(!G)return null;const b=cv.getBoundingClientRect();M.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);RC.setFromCamera(M,cam);const h=RC.intersectObjects(meshes)[0];if(h&&RC.intersectObjects(G.userData.mediaFaces||[])[0]?.distance<h.distance)return null;return h?h.object.userData.i:null}
+function mapVisible(){return S.mode==='orbit'&&!tw&&!exterior&&O.ph<1.04}
+function pick(e){if(!G||!mapVisible())return null;const b=cv.getBoundingClientRect();M.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);RC.setFromCamera(M,cam);const h=RC.intersectObjects(meshes)[0];if(h&&RC.intersectObjects(G.userData.mediaFaces||[])[0]?.distance<h.distance)return null;return h?h.object.userData.i:null}
 cv.addEventListener('pointerdown',e=>{drag=true;moved=0;px=e.clientX;py=e.clientY;lastT=performance.now();cv.setPointerCapture(e.pointerId);if(pts.size)moved=100});
 cv.addEventListener('pointermove',e=>{if(drag&&pts.size<2){const dx=e.clientX-px,dy=e.clientY-py;moved+=Math.abs(dx)+Math.abs(dy);px=e.clientX;py=e.clientY;lastT=performance.now();
   if(tw?.route)return;
   if(S.mode==='orbit'&&!tw){O.th-=dx*.006;O.ph=Math.max(.25,Math.min(exterior?1.49:1.28,O.ph-dy*.005))}else{yaw.x=yaw.x+dx*.005;yaw.y=Math.max(-1,Math.min(1.18,yaw.y+dy*.004))}return}
- if(S.mode!=='orbit'||tw||exterior||e.pointerType==='touch')return;const i=pick(e),tg=$('#tag');if(i!==hov){hov=i;paint()}
+ if(!mapVisible()||e.pointerType==='touch')return;const i=pick(e),tg=$('#tag');if(i!==hov){hov=i;paint()}
  if(i==null||e.pointerType==='touch'){tg.hidden=true;cv.style.cursor='grab'}
  else{const s=S.ev.sections[i];tg.hidden=false;tg.style.left=Math.min(e.clientX+12,innerWidth-223)+'px';tg.style.top=(e.clientY-40)+'px';tg.textContent=s.no+' · '+s.name+' · '+money(s.price);cv.style.cursor='pointer'}});
 cv.addEventListener('pointerleave',()=>{hov=null;$('#tag').hidden=true;paint()});
@@ -1433,7 +1434,11 @@ function markers(){
    pressTag.style.left=Math.round(x)+'px';pressTag.style.top=Math.round(y)+'px';pressTag.hidden=false
   }
  }
- if(!G||S.mode!=='orbit'||exterior){standPins.hidden=true;return}
+ if(!G||!mapVisible()){
+  standPins.hidden=true;$('#vipPin').hidden=true;$('#pressPin').hidden=true;$('#tag').hidden=true;
+  if(hov!==null){hov=null;paint()}
+  return
+ }
  const w=cv.clientWidth,h=cv.clientHeight;
  const occupied=[];const put=(name,p)=>{
  const el=$(name),v=p.clone().project(cam),x=(v.x+1)*w/2,y=(1-v.y)*h/2;
