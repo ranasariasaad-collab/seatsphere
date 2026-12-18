@@ -495,3 +495,14 @@ body .homeNav a.eventLink:before,body.fans header a[href="/events"]:before{conte
 .pw:has(.togglePassword) input{padding-right:74px}
 #authForm .togglePassword{position:absolute;right:0;top:0;bottom:0;width:68px;font-size:13px;color:#ffda86;font-weight:800;background:none;border:0;padding:0}
 #reveal[aria-pressed=true]{color:var(--lime)}
+
+/* Signed-in ticket shortcut */
+.top #acct:has(#mt){gap:12px}
+.top #acct #mt{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:0 17px 0 14px;border-radius:24px;border:1px solid #ffebaa;background:linear-gradient(135deg,#ffe699,#ffca56);color:#241a07;font:800 13px Manrope,sans-serif;white-space:nowrap;box-shadow:inset 0 1px #fff6,0 4px 18px #0003;transition:background .18s,transform .18s}
+.top #mt .icon{width:19px;height:19px;transform:rotate(-13deg)}
+.top #acct #mt:hover{background:#ffe699;transform:translateY(-1px)}
+.top #acct #mt:active{transform:scale(.97)}
+.top #acct #mt:focus-visible{outline:2px solid white;outline-offset:4px}
+@media(max-width:940px){.top #acct #mt{min-height:36px;font-size:12px;padding-inline:11px;gap:6px}.top #acct:has(#mt){gap:8px}}
+@media(max-width:410px){.top #acct #mt{font-size:11px;min-height:34px;padding-inline:9px;gap:5px}.top #mt .icon{width:16px;height:16px}}
+@media(max-width:355px),(max-height:500px) and (max-width:740px) and (orientation:landscape){.top #acct #mt .icon{display:none}.top #acct #mt{padding-inline:7px}.top #acct:has(#mt){gap:5px}}
