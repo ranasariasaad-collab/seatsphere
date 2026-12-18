@@ -247,6 +247,63 @@ async function home(){
  venuePicker(list,group,f);const orders=document.createElement('article');orders.id='orders';orders.style.marginTop='16px';$('#panel').append(orders);websiteOrders().catch(err=>note(err.message));const sender=document.createElement('article');sender.id='senderSettings';orders.before(sender);senderSettings().catch(err=>note(err.message))
 }
 const busy=()=>new Set([...e.held,...e.blocked,...e.sold]);
+// Public booking view. Reuse the existing seat picker and reservation actions.
+let fanTier=0,fanSort='section',fanAssist=false;
+function fanBanner(){
+ if(/^[a-z0-9-]+$/.test(e.stadium))$('#stage').style.setProperty('--matchArt','url("/venues/'+e.stadium+'.webp")');
+ const link='/?room='+encodeURIComponent(id);
+ $('#stage').innerHTML='<div class="eventIntro"><small>'+esc(e.category)+(e.age?' · 18+':'')+'</small><h1>'+esc(e.title)+'</h1><p>'+eventDate(e.date)+' &nbsp;·&nbsp; '+esc(e.time)+' IST</p><p>'+esc(e.venue)+'</p></div><div class="eventTools">'+btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save')+btn('share','Share')+'<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?q='+encodeURIComponent(e.venue+' weather forecast '+e.date)+'">Weather ↗</a><a class="btn primary" href="'+link+'">Explore in 3D ↗</a></div>';
+ $('nav').innerHTML=btn('tab',hi?tr('Book'):'Choose seats','Book',tab==='Book'?'active':'')+(tab==='Checkout'?'<span>Checkout</span>':'')+btn('tab',hi?tr('Inbox'):'My tickets','Inbox',tab==='Inbox'?'active':'')
+}
+function fanBook(){
+ const pref=select('pref','What matters most?',[['View','Best view'],['Value','Lowest price'],['Front','Closest to the pitch']]);
+ const filters=check('vip','VIP only')+check('shade','Covered seating')+check('family','Family section')+check('food','Near food')+check('access','Step-free stand')+check('clear','Exclude flagged views');
+ return '<div class="fanLayout"><article class="bowlPlan"><div class="row spread"><h2>Stadium map</h2><small>Tap a section</small></div><div id="bowlDrawing"></div><div class="planKey"><span>Lower</span><span>Upper</span><span>VIP</span><span>Sold out</span></div><div id="planHint" aria-live="polite"></div></article>'+
+ '<article class="standPicker"><div class="pickModes">'+btn('pickMode','Browse stands','browse')+btn('pickMode','Find seats together','group')+'</div>'+
+ '<div id="browseStands"><div class="tierPills">'+['Lower','Upper','VIP'].map((t,i)=>btn('fanTier',t,i)).join('')+'</div><div class="row spread sortRow"><small id="standCount"></small><select aria-label="Sort stands" id="sortStands"><option value="section">Section number</option><option value="price">Lowest price</option><option value="free">Most available</option></select></div><div id="availability"></div></div>'+
+ '<div id="groupChoice"><div class="fields quickMatch"><input aria-label="Describe your group" id="ask" placeholder="4 seats under ₹6000">'+btn('ask','Match')+'</div>'+form('recommend','<div class="fields">'+input('count','Tickets',2,'number','required min=1 max=8')+input('max','Total budget (₹)',6000,'number','required min=0')+'</div>'+pref+'<details><summary>Seat preferences</summary>'+filters+'<small>Facilities are listed by the organiser. Confirm access with the venue.</small></details>','Find best seats')+'<div id="choice"></div></div>'+(e.waiting?btn('leave','Leave waitlist'):'')+'</article></div>'
+}
+function drawFanStands(){
+ const used=busy(),tones=['#52d7b6','#9fbaff','#ffcc64'];
+ const data=e.stands.map(s=>{
+  let free=0,price=Infinity;
+  s.rowPrices.forEach((p,r)=>{
+   for(let c=0;c<(s.t===2?8:14);c++)if(!used.has([s.i,r,c].join('-'))){free++;price=Math.min(price,p)}
+  });
+  return {...s,free,price,tone:free?tones[s.t]:'#e0e4ea'}
+ });
+ const cricket=/cricket/i.test(e.category);
+ const pitch=cricket?'<ellipse rx="99" ry="63" fill="#237453"/><ellipse rx="88" ry="55" stroke="#ceefd9" fill="none"/><ellipse rx="50" ry="30" stroke="#b4e1c8" stroke-dasharray="3 4" fill="none"/><rect x="-24" y="-6" width="48" height="12" fill="#f3d798"/><path d="M-19 -8v16M19 -8v16" stroke="white"/>':'<rect x="-84" y="-44" width="168" height="88" rx="3" fill="#237453" stroke="white"/><path d="M0 -44v88M-84 -23h24v46h-24M84 -23h-24v46h24" stroke="white" fill="none"/><circle r="15" stroke="white" fill="none"/>';
+ const point=(r,a)=>[r*Math.cos(a),.73*r*Math.sin(a)];
+ const shape=s=>{
+  const start=s.p*Math.PI/10,end=start+Math.PI/10,inner=[110,194,154][s.t],outer=inner+[40,43,36][s.t];
+  const arc=r=>'A'+r+' '+(.73*r)+' 0 0 ';
+  const [x,y]=point((inner+outer)/2,(start+end)/2);
+  return '<g data-a="stand" data-v="'+s.i+'"><title>Section '+s.no+' · '+(s.free?'From '+rs(s.price):'Sold out')+'</title><path fill="'+s.tone+'" d="M'+point(inner,start)+arc(inner)+'1 '+point(inner,end)+'L'+point(outer,end)+arc(outer)+'0 '+point(outer,start)+'Z"/><text x="'+x+'" y="'+(y+4)+'">'+s.no+'</text></g>'
+ };
+ $('#bowlDrawing').innerHTML='<svg viewBox="-244 -180 488 360" aria-label="Seat sections by tier" role="img">'+pitch+data.map(shape).join('')+'</svg>';
+ const stands=data.filter(s=>s.t===fanTier);
+ if(fanSort==='price')stands.sort((a,b)=>a.price-b.price);
+ if(fanSort==='free')stands.sort((a,b)=>b.free-a.free);
+ $('#standCount').textContent=stands.length+' sections';
+ $('#availability').innerHTML=stands.map(s=>'<button type="button" data-a="stand" data-v="'+s.i+'"><span class="numberTag" style="background:'+s.tone+'">'+s.no+'</span><span>'+esc(s.guide?.title||s.name)+'<small>'+(s.free?s.free+' available':'Join waitlist')+' · Gate '+gate(s.i)+'</small></span><span>'+(s.free?'<small>From</small>'+rs(s.price):'Sold out')+'</span><span>›</span></button>').join('');
+ $('#sortStands').value=fanSort;
+ $('#sortStands').onchange=ev=>{fanSort=ev.target.value;drawFanStands()};
+ $('#browseStands').hidden=fanAssist;$('#groupChoice').hidden=!fanAssist;
+ document.querySelectorAll('.pickModes button,.tierPills button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a==='fanTier'?+b.dataset.v===fanTier:(b.dataset.v==='group')===fanAssist));
+ const highlight=i=>{
+  const s=data[i];
+  $('#bowlDrawing .lit')?.classList.remove('lit');
+  if(s)$('#bowlDrawing [data-v="'+i+'"]').classList.add('lit');
+  $('#planHint').textContent=s?'Section '+s.no+' · '+s.name+' · '+(s.free?'From '+rs(s.price):'Sold out'):'Select a section to see rows and seat prices.'
+ };
+ highlight(-1);
+ for(const el of [$('#availability'),$('#bowlDrawing')]){
+  el.onpointerover=el.onfocusin=ev=>{const b=ev.target.closest('[data-v]');if(b)highlight(+b.dataset.v)};
+  el.onpointerleave=el.onfocusout=()=>highlight(-1)
+ }
+}
+
 function map(){
  const used=busy(),all=e.stands.flatMap(s=>s.rowPrices),min=Math.min(...all),span=Math.max(...all)-min||1;
  return '<div class="scale"><small>Lower price</small><i></i><small>Higher price</small></div>'+['Lower','Upper','VIP suites'].map((tier,i)=>{
@@ -301,7 +358,7 @@ function recommend(d){
  const k=best.seats[0];
  $('#choice').innerHTML=`<hr>${standInfo(e.stands[+k.split("-")[0]])}<b>View score ${best.score}/100</b><h2>${label(k)}${n>1?' – '+(+k.split('-')[2]+n):''}</h2><p>${n} together · ${rs(best.p*n)} · Based on tier, angle and row. ${best.score<78?'Possible restricted angle. Check the 3D view.':''}</p><div class="row">${btn('hold','Hold for 5 min',best.seats.join(','),'primary')}${view(k,'Preview seat')}</div>`
 }
-function book(){
+function book(){if(!studio&&!gateMode)return fanBook();
  return `<div class="cols"><article><h2>Find your seats</h2><label>Describe your group<input id="ask" placeholder="4 seats under ₹6000 near the front"></label><div class="row">${btn("ask","Match my request")}</div><hr>${form('recommend',`<div class="fields">${input('count','People',2,'number','required min=1 max=8')}${input('max','Group budget · ₹',6000,'number','required min=0')}</div>`+select('pref','Prioritize',['View','Front','Value'].map(t=>[t,t]))+check('vip','VIP only')+check('shade','Covered / shaded')+check('family','Family section')+check('food','Near food')+check('access','Step-free stand')+check('clear','Exclude flagged views')+'<small>Facility filters use organizer listings only. Confirm individual accessibility with the venue.</small>','Find best seats')}<div id="choice"></div></article><article><h2>Availability</h2><p>Choose a stand to select seats or join the waitlist.</p><div id="availability"></div><div class="row">${view()}</div>${e.waiting?btn('leave','Leave waitlist'):''}</article></div>`
 }
 function checkout(){
@@ -436,7 +493,7 @@ function live(){
  if(board){
   const stamp=JSON.stringify([e.sold,e.held,e.blocked,e.stands.map(s=>s.rowPrices)]);
   if(board.lastView!==stamp){
-   board.innerHTML=map();
+   if(!studio&&!gateMode)drawFanStands();else board.innerHTML=map();
    if(board.lastView&&$('#choice')?.children.length)$('#choice').innerHTML='<small>Availability or prices changed. Find seats again to refresh.</small>';
    board.lastView=stamp
   }
@@ -448,6 +505,7 @@ function render(){
  if(!tabs.includes(tab)&&(tab!=='Checkout'||!e.own||gateMode))tab=tabs[0];
  $('#stage').innerHTML=`<small>${gateMode?'GATE OPERATIONS':e.admin?'EVENT MANAGEMENT':'SEATZO'} / ${esc(e.category)}</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${eventDate(e.date)} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Share event')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
  $('nav').innerHTML=tabs.map(k=>btn('tab',tr(k),k,k===tab?'active':'')).join('');
+ if(!studio&&!gateMode){document.body.classList.add('boxOffice');fanBanner()}
  if(tab==='Checkout'&&e.own)checkout();else $('#panel').innerHTML=({Book:book,Inbox:inbox,Dashboard:()=>'<div id="stats"></div>',Sheets:sheets,Gate:scanner,Manage:settings}[tab]||book)();
  if(tab==='Inbox')$('#panel').querySelectorAll('[data-pass]').forEach(async slot=>{
   const t=e.mine.find(ticket=>ticket.id===slot.dataset.pass);
@@ -477,6 +535,10 @@ async function hold(seats,fromMap=false){
 }
 async function mail(order){await api('mail',{order});note('Email accepted by provider')}
 async function action(a,v){
+ if(!studio&&!gateMode&&(a==='pickMode'||a==='fanTier')){
+  if(a==='pickMode')fanAssist=v==='group';else fanTier=+v;
+  drawFanStands();$('#availability').scrollTop=0;return
+ }
  if(a==='breakdown')return breakdown(+v);
  if(a==='ask')return askSeats();
  if(a==='quote'){

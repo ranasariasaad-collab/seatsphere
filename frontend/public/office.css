@@ -69,3 +69,110 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
 #arenaList button:has(.arenaThumb),#venueButton:has(.arenaThumb){grid-template-columns:62px minmax(0,1fr) auto}
 @media(max-width:540px){.arenaThumb{width:44px;height:38px}#arenaList button:has(.arenaThumb),#venueButton:has(.arenaThumb){grid-template-columns:44px minmax(0,1fr) auto}}
 .listing img.venueShot{max-width:none;width:100%;height:auto;object-fit:cover}
+
+/* Event purchase pages only */
+body.boxOffice{background:#f3f5f8;--line:#dfe4ec;--dim:#5c687a;--mint:#bbfa53;color:#101726}
+.boxOffice main,.boxOffice header,.boxOffice footer{width:min(1180px,92%);margin:auto}
+.boxOffice header{height:68px;color:white;background:#090d17;box-shadow:0 0 0 100vmax #090d17;clip-path:inset(0 -100vmax);border:0}
+.boxOffice header button{background:transparent;border-color:#ffffff40;color:white;border-radius:22px}
+.boxOffice #stage{display:flex;align-items:end;gap:16px;justify-content:space-between;margin:0 0 16px;padding:32px 0;color:white;background:linear-gradient(90deg,#090d17 10%,#0a101ee6 36%,#08102444 85%),var(--matchArt,url(/bowl.jpg)) right 50%/max(65%,510px) auto no-repeat,#090d17;border:0;border-radius:0;box-shadow:0 0 0 100vmax #090d17;clip-path:inset(0 -100vmax)}
+.boxOffice #stage:before,.boxOffice #stage:after{display:none}
+.boxOffice #stage h1{font:700 clamp(38px,5vw,65px)/1.04 B;margin:7px 0 14px}
+.boxOffice #stage small{color:var(--mint);text-transform:uppercase;font:800 11px M;letter-spacing:2px}
+.boxOffice #stage p{color:#e8eef7;margin:2px 0;font-size:14px}
+.boxOffice .eventTools{display:flex;flex-wrap:wrap;justify-content:end;gap:6px}
+.boxOffice .eventTools>*{background:#080d19db;border:1px solid #ffffff50;color:white;border-radius:24px;font-size:13px;min-height:38px;padding:9px 14px}
+.boxOffice .eventTools .primary{background:var(--mint);color:#0d1620}
+body.boxOffice.fans nav{background:#f3f5f8;border-bottom:1px solid #d8dde6;gap:24px;margin:0 0 22px;padding:0}
+.boxOffice nav button,.boxOffice nav span{border:0;background:none;color:#546074;font-size:15px;font-weight:800;padding:8px 0 14px;border-radius:0;border-bottom:3px solid transparent}
+.boxOffice nav button.active,.boxOffice nav span{color:#101726;background:transparent;border-color:#111829}
+.boxOffice button,.boxOffice .btn,.boxOffice select,.boxOffice input{background:white;color:#141d2f;border:1px solid #dbe0e8;border-radius:12px;color-scheme:light}
+.boxOffice button:hover,.boxOffice .btn:hover{border-color:#7293a3}
+.boxOffice :focus-visible{outline-color:#5684d5}
+.boxOffice button.primary,.boxOffice .btn.primary{background:#bafa50;color:#0a161a;border-color:transparent}
+.boxOffice #panel b,.boxOffice dialog b,.boxOffice summary{color:#132033}
+.boxOffice h2{font:800 23px/1.22 M;letter-spacing:-.045em}
+.boxOffice article,.boxOffice dialog{background:white;color:#101725;border:1px solid #e3e7ee;border-radius:20px;padding:22px;box-shadow:0 5px 20px #16243506}
+.fanLayout{display:grid;grid-template-columns:1.23fr 1fr;align-items:start;gap:20px}
+.fanLayout article{margin:0;min-width:0}
+.bowlPlan h2{margin:0}
+#bowlDrawing{margin:14px auto;max-width:560px}
+#bowlDrawing svg{width:100%;height:auto;display:block}
+#bowlDrawing g{cursor:pointer}
+#bowlDrawing g path{stroke:white;stroke-width:2}
+#bowlDrawing text{fill:#112134;font:800 11px M;text-anchor:middle;pointer-events:none}
+#bowlDrawing .lit path{fill:#152338}
+#bowlDrawing .lit text{fill:white}
+.planKey,.pickModes,.tierPills{display:flex;gap:8px;align-items:center}
+.planKey{justify-content:center;color:#546074;gap:18px;font-size:12px;font-weight:700}
+.planKey span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:3px;background:#52d7b6}
+.planKey span:nth-child(2):before{background:#9fbaff}
+.planKey span:nth-child(3):before{background:#ffcc64}
+.planKey span:last-child:before{background:#e0e4ea}
+#planHint{font-size:13px;text-align:center;margin:17px 0 0;color:#465673;min-height:20px}
+.pickModes{background:#edf0f5;padding:5px;border-radius:14px;gap:0}
+.boxOffice .pickModes button,.boxOffice .tierPills button{font-size:13px;padding:8px;flex:1;background:transparent;color:#566279;border-color:transparent}
+.boxOffice .pickModes [aria-pressed=true]{background:white;color:#111b2f;box-shadow:0 2px 7px #12224513}
+.tierPills{margin:18px 0 6px}
+.boxOffice .tierPills button{border:1px solid #dfe4ec;border-radius:24px}
+.boxOffice .tierPills [aria-pressed=true]{background:#11192b;color:white}
+.boxOffice #sortStands{width:auto;font-size:12px;border:none;margin:0;min-height:36px;padding:6px}
+.boxOffice #availability{display:grid;max-height:360px;overflow-y:auto;scrollbar-width:thin}
+.boxOffice #availability button{width:100%;display:grid;align-items:center;grid-template-columns:50px 1fr auto 10px;gap:12px;text-align:left;border:0;border-top:1px solid #e6eaf0;border-radius:0;padding:13px 4px;font-weight:800}
+.boxOffice #availability button:hover{background:#f5f8fc}
+.boxOffice #availability small{font-size:12px;font-weight:500}
+.boxOffice #availability span:nth-child(3){text-align:right}
+.numberTag{border-radius:11px;text-align:center;padding:11px 0}
+.boxOffice #groupChoice{margin-top:16px}
+.boxOffice .quickMatch{display:flex;gap:6px;align-items:center}
+.quickMatch input{min-width:0}
+.boxOffice details{background:#f6f8fb;border:1px solid #dde3ec;color:#142034;border-radius:12px;padding:13px;margin:10px 0}
+.boxOffice .seatTiles span{background:white;border-color:#ccd6e3;color:#141c2a}
+.boxOffice .seatTiles input:disabled+span{background:#dde2eb;color:#8492a3;border-color:transparent}
+.boxOffice .seatTiles input:focus-visible+span{outline-color:#247bb9}
+.boxOffice .seatSummary{box-shadow:none;background:white;padding:12px 0;border-top:1px solid var(--line)}
+.boxOffice #close{background:#e7edf5;color:#162235;border-radius:50%}
+.boxOffice .guide,.boxOffice .alert,.boxOffice .scopeNotice{background:#edf4ff;color:#334769;border-color:#c4d6eb}
+.boxOffice .guide .warn,.boxOffice #timer{color:#924606}
+.boxOffice #timer{background:#fff3e2}
+.boxOffice .summaryCard{border-top:5px solid #bafa50}
+.boxOffice .summaryCard .eyebrow,.boxOffice .summaryCard strong,.boxOffice .valueLine strong{color:#111c32}
+.boxOffice .summaryCard button.primary{width:100%;min-height:50px}
+.boxOffice .ticketCard .szBrand{background:#101625;padding:9px;width:140px;border-radius:8px}
+.boxOffice .ticketCard .stub strong{color:#162139}
+.boxOffice .ticketCard .ticketGates span{background:#e2efff;color:#1b4c88}
+.boxOffice .ticketCard .ticketGates span+span{background:#dcf8ec;color:#096241}
+.boxOffice footer{padding:32px 0;color:#5d697b}
+.boxOffice footer a{color:#15223c}
+@media(max-width:880px){
+ .boxOffice #stage{align-items:start;flex-direction:column;background-size:cover,auto 100%;padding:20px 0 22px}
+ .boxOffice .eventTools{justify-content:start}
+ .fanLayout{grid-template-columns:1fr;gap:14px}
+ .boxOffice article,.boxOffice dialog{padding:16px}
+ #bowlDrawing{max-width:410px}
+ .boxOffice .standPicker{padding:12px}
+ .boxOffice .eventTools>*{font-size:12px;padding:8px 10px}
+ .boxOffice #stage h1{font-size:39px}
+ .boxOffice #stage p{font-size:13px}
+ .boxOffice header{height:60px}
+ body.boxOffice.fans nav{margin-bottom:14px}
+ .boxOffice .planKey{gap:10px;font-size:11px}
+ .boxOffice .pickModes button{font-size:12px;padding:6px 2px}
+ .boxOffice #availability button{font-size:13px;gap:8px}
+ .boxOffice #planHint{font-size:12px;margin-top:10px}
+}
+
+.boxOffice #panel{scroll-margin-top:68px}
+.boxOffice #availability button small{color:#52627a;font-size:12px}
+.boxOffice .summaryCard button:not(.primary){color:#34496a;background:#f5f7fa}
+.boxOffice .summaryCard .valueLine{padding-top:14px}
+.boxOffice input[type=checkbox]{accent-color:#114f3b}
+.boxOffice .eventTools a.btn:not(.primary){background:#080d19db;border-color:#ffffff50;color:white;border-radius:24px}
+.boxOffice #groupChoice summary{cursor:pointer}
+.boxOffice #groupChoice .primary{width:100%}
+.boxOffice .ticketCard summary{color:#284365}
+.boxOffice .ticketCard details{background:#f6f8fb}
+.boxOffice .seatSummary{bottom:0}
+.boxOffice .seatTiles input:checked+span{background:#bafa50;color:#101726;border-color:#749c32}
+@media(min-width:881px){.boxOffice .summaryCard{position:sticky;top:68px}}
+@media(max-width:540px){.boxOffice #stage{background-image:linear-gradient(90deg,#080e19 3%,#0a1020cf 48%,#070c1455),var(--matchArt,url(/bowl.jpg))}}
