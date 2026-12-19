@@ -34,7 +34,14 @@ function localIdPreview(box){
   if(!file)return;
   try{
    if(file.size>2000000)throw Error('Choose a PDF of 2 MB or less.');
-   if(!/\.pdf$/i.test(file.name)||await file.slice(0,5).text()!=='%PDF-'||!(await file.slice(-1024).text()).includes('%%EOF'))throw Error('Choose a valid PDF document.');
+   const invalid=()=>{throw Error('Choose a valid PDF document.')};
+   if(!/\.pdf$/i.test(file.name)||!/^%PDF-[12]\.\d/.test(await file.slice(0,12).text()))invalid();
+   const end=/startxref\s+(\d+)\s+%%EOF\s*$/.exec(await file.slice(-2048).text());
+   if(!end||+end[1]<8||+end[1]>=file.size)invalid();
+   // Both traditional cross-reference tables and PDF cross-reference streams.
+   const index=await file.slice(+end[1],+end[1]+4096).text();
+   if(!/^xref\s+\d+\s+\d+\s+\d{10}\s+\d{5}\s+[nf]/.test(index)&&
+      !/^\d+\s+\d+\s+obj\s*<<[\s\S]*?\/Type\s*\/XRef\b/.test(index))invalid();
    if(input.files[0]!==file)return;
    status.textContent='Ready for local preview';tools.hidden=false
   }catch(err){if(input.files[0]===file){input.value='';status.textContent=err.message}}

@@ -13,12 +13,21 @@ if(studio){
  logout.onclick=async()=>{try{await ownerRequest('logout');location.replace('/admin')}catch(err){note(err.message)}};
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
 }
+const sessionAtOpen=localStorage.t;
+window.addEventListener('storage',ev=>{
+ if(!ev.key||ev.key==='t'||ev.key==='ssDevice'){
+  const next=new URL(location.href);next.searchParams.delete('seats');location.replace(next.href)
+ }
+});
+window.addEventListener('pageshow',ev=>{if(!studio&&ev.persisted)location.reload()});
 const gateMode=!studio&&params.has('gate'),key=gateMode?sessionStorage['gate'+id]:device;
 let e,tab=gateMode?'Gate':params.get('tab')||(studio?'Dashboard':'Book'),clock=0,stream,toastTime,closing=false,order,refreshing=false;
 const saved=()=>JSON.parse(localStorage.rooms||'{}'),remember=()=>{const a=saved();a[id]=e.title;localStorage.rooms=JSON.stringify(a)};
 function note(s){const t=$('#toast');if($('dialog').open){let v=$('#sheet .alert');if(!v){v=document.createElement('div');v.className='alert';$('#sheet').prepend(v)}v.textContent=s;return}t.textContent=s;t.hidden=false;clearTimeout(toastTime);toastTime=setTimeout(()=>t.hidden=true,4200)}
 async function api(action,data={}){
- const r=await fetch(studio?'/api/admin':'/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':key||'',...(studio?{'X-SS-Admin':'1'}:{}),...((localStorage.t&&(!studio||action==='mail'||action==='buy'))?{Authorization:'Bearer '+localStorage.t}:{})},body:JSON.stringify({id,action,...data})});
+ if(!studio&&sessionAtOpen!==localStorage.t)throw Error('Account changed. Reload before continuing.');
+ const r=await fetch(studio?'/api/admin':'/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':key||'',...(studio?{'X-SS-Admin':'1'}:{}),...(sessionAtOpen&&!studio&&!gateMode?{Authorization:'Bearer '+sessionAtOpen}:{})},body:JSON.stringify({id,action,...data})});
+ if(!studio&&r.status===401)throw Error('Session expired. Sign in again from the stadium page.');
  if(studio&&r.status===401){location.reload();throw Error('Sign in again')}
  if(r.ok&&action==='pdf')return r.blob();
  const d=await r.json();if(!r.ok)throw Error(d.error);return d
@@ -132,7 +141,7 @@ function offers(){
 function offlinePass(t){
  return api('qr',{order:t.order,ticket:t.id}).then(r=>{
  if(!/^data:image\/png;base64,/.test(r.image))throw Error('QR unavailable. Use PDF instead.');
- const artwork='<svg xmlns="http://www.w3.org/2000/svg" width="720" height="960"><rect width="720" height="960" rx="32" fill="#081625"/><g font-family="Arial" fill="white" text-anchor="middle"><g transform="translate(204 31) scale(1.2)"><g transform="translate(6 4) skewX(-9)"><path fill="#B3FA55" d="M8 0H51Q58 0 58 7V16C49 16 49 28 58 28V37Q58 44 51 44H8Q1 44 1 37V28C10 28 10 16 1 16V7Q1 0 8 0Z"/><path fill="#081420" d="M46 8H24C12 8 9 22 21 24L33 26Q36 27 32 29H16L12 36H34C46 36 49 22 37 20L25 18Q22 17 26 15H42Z"/></g><g transform="translate(75 11) skewX(-9)" fill="#F5FAFF" fill-rule="evenodd"><path d="M27 0H10C-2 0-3 15 7 17L18 19Q21 20 18 23H2V30H19C31 30 32 15 22 13L11 11Q8 10 11 7H27Z"/><path d="M33 0H57V7H41V12H55V18H41V23H57V30H33Z"/><path d="M59 30L71 0H81L93 30H84L82 24H70L68 30ZM72 18H80L76 7Z"/><path d="M89 0H117V7H107V30H99V7H89Z"/><path fill="#B3FA55" d="M120 0H146V6L130 23H146V30H119V24L135 7H120Z"/><path fill="#B3FA55" d="M165 -1C187 -1 187 31 165 31C143 31 143 -1 165 -1ZM165 6.5C154 6.5 154 23.5 165 23.5C176 23.5 176 6.5 165 6.5Z"/></g></g><text x="360" y="145" font-size="26">'+esc(e.title.slice(0,37))+'</text><text x="360" y="196" font-size="24">'+esc(e.date)+' · '+esc(e.time)+' IST</text><rect x="100" y="225" width="520" height="520" fill="white"/><image x="120" y="245" width="480" height="480" href="'+r.image+'"/><text x="360" y="816" font-size="30">Gate '+gate(t.i)+' · '+label(t.seat)+'</text><text x="360" y="888" font-size="22">Reservation only · No venue entry</text></g></svg>';
+ const artwork='<svg xmlns="http://www.w3.org/2000/svg" width="720" height="960"><rect width="720" height="960" rx="32" fill="#081625"/><g font-family="Arial" fill="white" text-anchor="middle"><g transform="translate(204 31) scale(1.2)"><g transform="translate(6 4) skewX(-9)"><path fill="#B3FA55" d="M8 0H51Q58 0 58 7V16C49 16 49 28 58 28V37Q58 44 51 44H8Q1 44 1 37V28C10 28 10 16 1 16V7Q1 0 8 0Z"/><path fill="#081420" d="M46 8H24C12 8 9 22 21 24L33 26Q36 27 32 29H16L12 36H34C46 36 49 22 37 20L25 18Q22 17 26 15H42Z"/></g><g transform="translate(75 11) skewX(-9)" fill="#F5FAFF" fill-rule="evenodd"><path d="M27 0H10C-2 0-3 15 7 17L18 19Q21 20 18 23H2V30H19C31 30 32 15 22 13L11 11Q8 10 11 7H27Z"/><path d="M33 0H57V7H41V12H55V18H41V23H57V30H33Z"/><path d="M59 30L71 0H81L93 30H84L82 24H70L68 30ZM72 18H80L76 7Z"/><path d="M89 0H117V7H107V30H99V7H89Z"/><path fill="#B3FA55" d="M120 0H146V6L130 23H146V30H119V24L135 7H120Z"/><path fill="#B3FA55" d="M165 -1C187 -1 187 31 165 31C143 31 143 -1 165 -1ZM165 6.5C154 6.5 154 23.5 165 23.5C176 23.5 176 6.5 165 6.5Z"/></g></g><text x="360" y="145" font-size="26">'+esc(e.title.slice(0,37))+'</text><text x="360" y="179" font-size="21">'+esc(e.date)+' · '+esc(e.time)+' IST</text><text x="360" y="210" font-size="21">'+esc(e.venue)+'</text><rect x="100" y="225" width="520" height="520" fill="white"/><image x="120" y="245" width="480" height="480" href="'+r.image+'"/><text x="360" y="808" font-size="30">'+label(t.seat)+'</text><text x="360" y="850" font-size="25">Entry gate '+Number(t.entryGate)+' · Nearest exit gate '+Number(t.exitGate)+'</text><text x="360" y="888" font-size="22">Reservation only · No venue entry</text></g></svg>';
  const img=new Image(),canvas=document.createElement('canvas');canvas.width=720;canvas.height=960;
  img.onload=()=>{canvas.getContext('2d').drawImage(img,0,0);canvas.toBlob(b=>b?download(b,'Seatzo-'+t.id+'.png'):note('Use PDF instead'))};
  img.onerror=()=>note('Use PDF instead');img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(artwork)
@@ -174,8 +183,8 @@ function fanHome(){
 async function senderSettings(){
  const host=$('#senderSettings');
  const {sender,counts}=await ownerRequest('delivery');
- const recent=sender&&+sender.seen>Date.now()-900000;
- host.innerHTML=`<div class="row spread"><h2>Ticket email</h2><b>${recent?'Connected':sender?'Awaiting connection':'Setup needed'}</b></div><p>${counts.pending||0} queued · ${counts.sent||0} sent in 48 hours ${recent?' · '+sender.quota+' recipients remaining at last check':''}</p>
+ const recent=sender&&+sender.quota>0&&+sender.seen>Date.now()-900000;
+ host.innerHTML=`<div class="row spread"><h2>Ticket email</h2><b>${recent?'Connected':sender?'Awaiting sender or quota':'PDF downloads only'}</b></div><p>${counts.pending||0} queued · ${counts.sent||0} sent in 48 hours ${recent?' · '+sender.quota+' recipients remaining at last check':''}</p>
  <p>Google Apps Script checks every five minutes. Each booking goes to the verified address with a QR ticket PDF. Pending requests expire after 48 hours.</p>
  <div class="row">${btn('senderConnect',sender?'Replace sender':'Connect Gmail','','primary')}${btn('senderRefresh','Refresh')}${sender?btn('senderOff','Disconnect'):''}</div>`
 }
@@ -242,7 +251,7 @@ async function home(){
  const owned=await api('owned');
  $('#stage').innerHTML='<small>ORGANIZER WORKSPACE</small><h1>Event management</h1><p>New events appear on the public homepage automatically. Enter times in IST.</p><a href="/">Explore all stadiums ↗</a>';
  const list=await(await fetch('/api/stadiums')).json();const group=x=>categories().find(r=>r[0].toLowerCase()===x.name.toLowerCase())?.[1]||x.sport;
- $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create','<span style="color:var(--dim);font-size:14px">VENUE</span><input type="hidden" name="stadium"><button type="button" aria-haspopup="dialog" id="venueButton"></button>'+input('category','Event category','','text','required maxlength=60')+details(),'Create & publish')}</article><article><h2>All events</h2><p>Open an event to manage tickets, revenue and attendance. Published events close at start time. New events stay on file for seven days after the event.</p>${Object.entries(owned).map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}</article></div>`
+ $('#panel').innerHTML=`<div class="cols"><article><h2>Create event</h2>${form('create','<span style="color:var(--dim);font-size:14px">VENUE</span><input type="hidden" name="stadium"><button type="button" aria-haspopup="dialog" id="venueButton"></button>'+input('category','Event category','','text','required maxlength=60')+details(),'Create & publish')}</article><article><h2>All events</h2><p>Open an event to manage tickets, revenue and attendance. Published events close at start time. After seven days, event tickets remain available as archived receipts in My tickets.</p>${Object.entries(owned).map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}</article></div>`
  const f=$('form').elements;
  venuePicker(list,group,f);const orders=document.createElement('article');orders.id='orders';orders.style.marginTop='16px';$('#panel').append(orders);websiteOrders().catch(err=>note(err.message));const sender=document.createElement('article');sender.id='senderSettings';orders.before(sender);senderSettings().catch(err=>note(err.message))
 }
@@ -409,7 +418,7 @@ function checkout(){
  '<div id="ticketAddress"></div>';
  $('#panel').innerHTML=`<form class="reservation" data-form="buy">
  <article><div class="row spread"><h2>Guest details</h2><span id="timer" aria-label="Hold time remaining"></span></div>
- <p>Use a nickname for each seat. No ID numbers needed.</p>${fields}<hr><h2>Optional extras</h2>${extras}<hr>${options}</article>
+ <p>Use a nickname for each seat. No ID numbers needed.</p>${!studio&&!sessionAtOpen?'<p class="scopeNotice">Guest tickets stay in this browser while signed out. On a shared device, sign in before booking.</p>':''}${fields}<hr><h2>Optional extras</h2>${extras}<hr>${options}</article>
  <article class="summaryCard"><div class="eyebrow">Booking summary</div><h2>${esc(e.title)}</h2>
  <small>${esc(e.venue)} · ${eventDate(e.date)} · ${e.time} IST</small><hr>
  <div class="row spread"><span>${h.seats.length} ${h.seats.length===1?'seat':'seats'}</span><b>${rs(h.prices.reduce((s,p)=>s+p,0))}</b></div>
@@ -425,14 +434,14 @@ function checkout(){
 function eventDate(d){return new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
 function inbox(){
  const active=e.mine.filter(t=>!t.cancelled);
- return `<div class="row spread"><h2>My tickets</h2><b>${active.length} active</b></div><p>${e.mailReady?'Send your PDF to your linked Google account.':'Download your PDF to keep a copy on this device.'}</p><div class="cards">`+e.mine.slice().reverse().map(t=>`<article class="ticketCard">${stadiumPass({...t,title:e.title,venue:e.venue,date:e.date,time:e.time})}
+ return `<div class="row spread"><h2>My tickets</h2><b>${active.length} ${e.archived?'archived':'active'}</b></div><p>${e.mailReady?'Send your PDF to your linked Google account.':'Download your PDF to keep a copy on this device.'}</p><div class="cards">`+e.mine.slice().reverse().map(t=>`<article class="ticketCard">${stadiumPass({...t,title:e.title,venue:e.venue,date:e.date,time:e.time})}
  <div class="row spread"><span>${t.extra==='Admission'?'Seat reservation':esc(t.extra)}</span><b>${rs(t.price)}</b></div>
- ${t.cancelled?'':`<div class="row">${t.entry?'':btn('qr','Show QR',t.id,'primary')}${btn('pdf','PDF',t.order)}${btn('offline','Save offline',t.id)}${btn('route','Directions',t.id)}${view(t.seat,'Seat view')}${btn('calendar','Calendar')}${e.mailReady?btn('mail','Email',t.order):''}</div><small>No charge · Not valid for venue entry</small>${!t.entry?`<details><summary>Manage ticket</summary>${!e.age?btn('transfer','Transfer ticket',t.id):''} ${btn('cancel','Cancel reservation',t.id)}</details>`:''}`}</article>`).join('')+'</div>'+(e.mine.length?'':'<article><h2>No tickets yet</h2><p>Your reservations will appear here.</p>'+btn('tab','Find seats','Book','primary')+'</article>')
+ ${t.cancelled?'':t.archived?btn('pdf','Download receipt',t.order):`<div class="row">${t.entry?'':btn('qr','Show QR',t.id,'primary')}${btn('pdf','PDF',t.order)}${t.entry?'':btn('offline','Save offline',t.id)}${btn('route','Directions',t.id)}${view(t.seat,'Seat view')}${btn('calendar','Calendar')}${e.mailReady?btn('mail','Email',t.order):''}</div><small>No charge · Not valid for venue entry</small>${!t.entry?`<details><summary>Manage ticket</summary>${!e.age?btn('transfer','Transfer ticket',t.id):''} ${btn('cancel','Cancel reservation',t.id)}</details>`:''}`}</article>`).join('')+'</div>'+(e.mine.length?'':'<article><h2>No tickets yet</h2><p>Your reservations will appear here.</p>'+btn('tab','Find seats','Book','primary')+'</article>')
 }
 
 function stats(){
- const a=e.records.filter(t=>!t.cancelled),sum=x=>x.reduce((s,t)=>s+t.price,0),cap=6080-e.blocked.length,total=sum(a);
- const metrics=[['Booking value',rs(total)],['Seats reserved',a.length],['Checked in',a.filter(t=>t.entry).length],['Occupancy',(100*a.length/Math.max(1,cap)).toFixed(2)+'%'],['Available',(cap-a.length-e.held.length).toLocaleString('en-IN')],['Held',e.held.length],['VIP',a.filter(t=>t.i>=40).length],['Cancelled value',rs(sum(e.records.filter(t=>t.cancelled)))]];
+ const a=e.records.filter(t=>!t.cancelled),sum=x=>x.reduce((s,t)=>s+t.price,0),cap=6080-new Set([...e.blocked,...(e.legacy||[])]).size,total=sum(a);
+ const metrics=[['Booking value',rs(total)],['Seats reserved',a.length],['Checked in',a.filter(t=>t.entry).length],['Occupancy',(100*a.length/Math.max(1,cap)).toFixed(2)+'%'],['Available',(6080-busy().size).toLocaleString('en-IN')],['Held',e.held.length],['VIP',a.filter(t=>t.i>=40).length],['Cancelled value',rs(sum(e.records.filter(t=>t.cancelled)))]];
  return `<div class="metrics">${metrics.map(([k,v])=>`<article><small>${k}</small><strong>${v}</strong></article>`).join('')}</div>
  ${trend(a)}${healthMap()}<div class="cols reportPair">
  <article><h2>Value by tier</h2><small>${cap.toLocaleString('en-IN')} seats · ${e.queue} waiting · ${e.records.length-a.length} cancelled</small>
@@ -523,7 +532,7 @@ $('#language').onclick=()=>{localStorage.ssLang=hi?'en':'hi';location.reload()};
 function live(){
  $('#live').innerHTML=[e.notice,e.alert?'Seats released in your waitlisted stand. Check availability.':''].filter(Boolean).map(s=>'<div class="alert">'+esc(s)+'</div>').join('');
  if(!gateMode&&e.own&&tab!=='Checkout')$('#live').innerHTML+=btn('resume','Resume checkout','', 'primary');
- if($('#stats')){const box=$('#stats'),stamp=JSON.stringify([e.records,e.held,e.blocked,e.queue,e.log,Math.floor(e.now/30000)]);if(box.stamp!==stamp&&!box.contains(document.activeElement)){box.innerHTML=stats();box.stamp=stamp;searchRegister()}}
+ if($('#stats')){const box=$('#stats'),stamp=JSON.stringify([e.records,e.sold,e.held,e.blocked,e.queue,e.log,Math.floor(e.now/30000)]);if(box.stamp!==stamp&&!box.contains(document.activeElement)){box.innerHTML=stats();box.stamp=stamp;searchRegister()}}
  const board=$('#availability');
  if(board){
   const stamp=JSON.stringify([e.sold,e.held,e.blocked,e.stands.map(s=>s.rowPrices)]);
@@ -537,10 +546,14 @@ function live(){
 function render(){
  stop();
  const tabs=studio?['Dashboard','Manage','Sheets','Gate','Book','Inbox']:gateMode?['Gate']:['Book','Inbox'];
+ if(e.archived&&!studio&&!gateMode)tab='Inbox';
  if(!tabs.includes(tab)&&(tab!=='Checkout'||!e.own||gateMode))tab=tabs[0];
  $('#stage').innerHTML=`<small>${gateMode?'GATE OPERATIONS':e.admin?'EVENT MANAGEMENT':'SEATZO'} / ${esc(e.category)}</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${eventDate(e.date)} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Share event')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
  $('nav').innerHTML=tabs.map(k=>btn('tab',tr(k),k,k===tab?'active':'')).join('');
- if(!studio&&!gateMode){document.body.classList.add('boxOffice');fanBanner()}
+ if(!studio&&!gateMode){
+  document.body.classList.add('boxOffice');fanBanner();
+  if(e.archived){$('nav').innerHTML='Archived event · Receipts only';$('.eventTools').replaceChildren()}
+ }
  if(tab==='Checkout'&&e.own)checkout();else $('#panel').innerHTML=({Book:book,Inbox:inbox,Dashboard:()=>'<div id="stats"></div>',Sheets:sheets,Gate:scanner,Manage:settings}[tab]||book)();
  if(tab==='Inbox')$('#panel').querySelectorAll('[data-pass]').forEach(async slot=>{
   const t=e.mine.find(ticket=>ticket.id===slot.dataset.pass);
@@ -607,7 +620,7 @@ async function action(a,v){
  if(a==='transfer'){const r=await api(a,{ticket:v});share('One-time transfer',base+'#invite='+r.invite)}
  if(a==='cancel'&&confirm('Cancel this reservation and release the seat?'))await change(a,{ticket:v});
  if(a==='gateKey'&&confirm('Revoke all gate staff links?'))await change(a);
- if(a==='delete'&&confirm('Delete this event and all associated tickets?')){await api(a);const x=saved();delete x[id];localStorage.rooms=JSON.stringify(x);location.href='/admin'}
+ if(a==='delete'&&confirm('Delete this empty event? Events with reservations can only be unlisted.')){await api(a);const x=saved();delete x[id];localStorage.rooms=JSON.stringify(x);location.href='/admin'}
  const t=e.mine.find(x=>x.id===v);
  if(a==='route')route(t);
  if(a==='qr'){const r=await api('qr',{order:t.order,ticket:v});pop(`<h2>Entry gate ${Number(t.entryGate)}</h2><p>Nearest exit gate ${Number(t.exitGate)}</p><p>${label(t.seat)}</p><img alt="Pass QR" src="${r.image}"><p class="scopeNotice">Seatzo check-in only. Not valid for venue entry.</p><small>${t.code}</small>${btn('copy','Copy code',t.code)}`)}
@@ -646,7 +659,7 @@ document.onsubmit=x=>{x.preventDefault();run(x.submitter||x.target,()=>send(x.ta
  render();
  if(frag.has('invite'))pop('<h2>Claim transfer</h2>'+form('claim',input('name','Guest nickname'),'Accept pass'));
  setInterval(tick,1000);
- setInterval(async()=>{if(document.hidden||refreshing||$('dialog').open||!['Book','Dashboard','Inbox'].includes(tab))return;refreshing=true;try{const before=JSON.stringify(e.mine);if(await sync()){if(tab==='Inbox'&&before!==JSON.stringify(e.mine))render();else live()}}catch(err){note(err.message)}finally{refreshing=false}},4500)
+ setInterval(async()=>{if(document.hidden||refreshing||($('dialog').open&&tab!=='Inbox')||!['Book','Dashboard','Inbox'].includes(tab))return;refreshing=true;try{const before=JSON.stringify(e.mine);if(await sync()){if(tab==='Inbox'&&before!==JSON.stringify(e.mine)){if($('dialog').open)$('dialog').close();render()}else live()}}catch(err){note(err.message)}finally{refreshing=false}},4500)
 })().catch(x=>$('#stage').textContent=x.message)
 
 // Translate static interface labels only. Preserve names, prices and event data.

@@ -8,7 +8,7 @@
     "start": "node backend/server.js",
     "dev": "node --watch backend/server.js",
     "start:env": "node --env-file=.env backend/server.js",
-    "test": "node --test backend/smoke.test.js"
+    "test": "node --test backend/smoke.test.js tests/event-flow.cjs tests/checkout.cjs"
   },
   "engines": {
     "node": ">=18"

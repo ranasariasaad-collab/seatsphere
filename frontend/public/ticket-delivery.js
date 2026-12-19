@@ -13,7 +13,8 @@ window.ticketDelivery=(()=>{
    if(!host.isConnected)return;
    const line=document.createElement('p');line.className='help';
    host.replaceChildren(line);
-   const status=data.connected?'Your PDF will be emailed automatically.':'Email delivery awaits sender setup. Requests expire after 48 hours.';
+   if(!data.connected){line.textContent='Free PDF download after booking. No email required.';return}
+   const status='Your PDF will be emailed automatically.';
    if(data.address){line.textContent=data.address+' · '+status;return}
    line.textContent='Verify Gmail for automatic PDF delivery or download the PDF after booking.';
    const {clientId}=await(await fetch('/api/google')).json();

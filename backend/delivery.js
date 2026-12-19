@@ -25,6 +25,8 @@ function setup({app,Q,A,auth,signedUser,googleClient,clientId,BASE,find,sections
  }
  async function enqueue(req,room,reference,holder){
   try{
+   const [sender]=await Q('SELECT seen,quota FROM mail_sender WHERE id=1');
+   if(!sender||+sender.seen<=Date.now()-15*60000||+sender.quota<=0)return 'download';
    const recipient=await destination(req);
    if(!recipient)return 'download';
    const key=hash(JSON.stringify([room,reference,holder]));
@@ -59,8 +61,8 @@ function setup({app,Q,A,auth,signedUser,googleClient,clientId,BASE,find,sections
   return pdf({title:'Stadium reservation',venue:b.stadium_name,date:b.event_date,time:''},items)
  }
  app.get('/api/ticket-address',A(async(req,res)=>{
-  const [sender]=await Q('SELECT seen FROM mail_sender WHERE id=1');
-  res.set('Cache-Control','no-store').json({address:await destination(req),connected:!!sender&&+sender.seen>Date.now()-15*60000})
+  const [sender]=await Q('SELECT seen,quota FROM mail_sender WHERE id=1');
+  res.set('Cache-Control','no-store').json({address:await destination(req),connected:!!sender&&+sender.quota>0&&+sender.seen>Date.now()-15*60000})
  }));
  app.get('/api/bookings/:id/pdf',auth,A(async(req,res)=>{
   const file=await attachment({holder:req.u.id,reference:req.params.id});

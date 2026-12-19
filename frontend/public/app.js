@@ -322,6 +322,10 @@ function nearestExit(s,r,c){
  return 1+Math.floor(portal/5)
 }
 let fixtureList,fixtureStamp=0;
+window.addEventListener('storage',ev=>{
+ if(!ev.key||ev.key==='t'||ev.key==='ssDevice')location.reload()
+});
+window.addEventListener('pageshow',ev=>{if(ev.persisted)location.reload()});
 function fixtureTime(match){
  const [h,m]=match.time.split(':');
  return shortDate(match.date)+' · '+(+h%12||12)+':'+m+' '+(+h>=12?'PM':'AM')+' IST'
@@ -332,6 +336,11 @@ function seatFixture(){
  const box=document.createElement('div');box.className='seatFixture';
  const menu=document.createElement('select'),detail=document.createElement('small');
  menu.setAttribute('aria-label','Choose a match');
+ const action=seatPanel.querySelector('#buy');
+ if(!room&&action){
+  action.disabled=true;
+  action.textContent='Choose a match';
+ }
  menu.add(new Option(room?show.title:'Choose a match',room||''));
  detail.textContent=room?fixtureTime(show):'Stadium preview · '+shortDate(S.date);
  box.append(menu,detail);head.querySelector('small').textContent=S.st.name;head.querySelector('.tabs').before(box);
@@ -350,7 +359,18 @@ function seatFixture(){
    }
    if(group.children.length)menu.append(group)
   }
-  if(!room&&!list.length)menu.options[0].text='No upcoming matches';
+  if(!room&&action){
+   if(list.some(item=>item.stadium===S.st.id)){
+    detail.textContent='Select a match to see availability and book';
+    action.disabled=false;
+   }else{
+    menu.options[0].text='No upcoming matches here';
+    detail.textContent='Stadium only · '+shortDate(S.date)+' · No match ticket';
+    action.textContent='Reserve stadium seats';
+    action.dataset.mode='standalone';
+    action.disabled=!S.sel.size
+   }
+  }
   menu.onchange=()=>{
    const next=list.find(item=>item.id===menu.value);
    if(!next||next.id===room)return;
@@ -399,7 +419,14 @@ seatPanel.onclick=e=>{
   if(current){current.disabled=true;current.querySelector('b').textContent='Sold out'}
   return
  }
- if(b.id==='buy'){if(S.sel.size)checkout();return}
+ if(b.id==='buy'){
+  if(!room&&b.dataset.mode!=='standalone'){
+   const menu=seatPanel.querySelector('.seatFixture select');
+   menu?.focus();try{menu?.showPicker?.()}catch{}
+   return
+  }
+  if(S.sel.size)checkout();return
+ }
  if(b.id==='inspect'||b.id==='choose'){previewOnly=b.id==='inspect';drawSeats();return}
  if(b.dataset.remove){S.sel.delete(b.dataset.remove);drawSeats();return}
  const id=b.dataset.id;if(!id)return;
@@ -438,7 +465,7 @@ function acct(){
  $('#li').onclick=()=>authForm('login');$('#su').onclick=()=>authForm('signup')}
 }
 document.addEventListener('click',e=>{if($('#profileMenu')&&!e.target.closest('#profile')){$('#profileMenu').hidden=true;$('#profile').setAttribute('aria-expanded','false')}});
-async function me(){const ref=new URLSearchParams(location.search).get('booking');if(T)try{S.user=(await api('/me')).user}catch{T=null}acct();if(ref&&/^BK[A-Z0-9]+$/.test(ref)){const open=async()=>{try{const b=(await api('/bookings')).find(b=>b.id===ref);if(b)ticket(b);else toast('No active reservation on this account.')}catch(err){toast(err.message)}};if(S.user)open();else authForm('login',open)}}
+async function me(){const ref=new URLSearchParams(location.search).get('booking');if(T)try{S.user=(await api('/me')).user}catch(err){if(/log in first/i.test(err.message)){localStorage.removeItem('t');T=null}else toast('Could not verify your session. Reload to retry.')}acct();if(ref&&/^BK[A-Z0-9]+$/.test(ref)){const open=async()=>{try{const b=(await api('/bookings')).find(b=>b.id===ref);if(b)ticket(b);else toast('No active reservation on this account.')}catch(err){toast(err.message)}};if(S.user)open();else authForm('login',open)}}
 let identityScript,googleConfig;
 async function googleButton(token,done){
  const active=()=>token===authRequest&&!!$('#authForm');
@@ -529,7 +556,7 @@ function authForm(mode,done,mobile=false,phone='',hint=''){
 }
 const inPicker=!!room&&window.parent!==window&&new URLSearchParams(location.search).get('picker')==='1';
 function tellEvent(type,seats){window.parent.postMessage({room,type,seats},location.origin)}
-function checkout(){if(inPicker){tellEvent('checkout',[...S.sel].map(k=>S.sec+'-'+k));return}if(room){location.href='/events?id='+encodeURIComponent(room)+'&seats='+[...S.sel].map(k=>S.sec+'-'+k).join(',');return}if(!S.user)authForm('login',pay);else pay()}
+function checkout(){if(!room&&$('#buy')?.dataset.mode!=='standalone')return toast('Choose a match first.');if(inPicker){tellEvent('checkout',[...S.sel].map(k=>S.sec+'-'+k));return}if(room){location.href='/events?id='+encodeURIComponent(room)+'&seats='+[...S.sel].map(k=>S.sec+'-'+k).join(',');return}if(!S.user)authForm('login',pay);else pay()}
 function pay(){
  const s=S.ev.sections[S.sec],ids=[...S.sel],sum=total();
  mod('Review tickets','<div class="pass"><div class="sport">'+esc(S.st.sport)+' · '+shortDate(S.date)+'</div><h3>'+esc(S.st.name)+'</h3><small>'+s.no+' · '+esc(s.name)+'</small><hr>'+selected().map(x=>'<div class="spread"><span>Row '+(x.r+1)+' · Seat '+(x.c+1)+'</span><b>'+money(x.price)+'</b></div>').join('')+'<hr><div class="spread"><b>Total</b><strong>'+money(sum)+'</strong></div></div><label>Payment preference<select id="pm"><option value="upi">UPI</option><option value="card">Credit / debit card</option><option value="netbanking">Net banking</option><option value="wallet">Wallet</option></select></label><p class="help">No payment will be collected. This reservation does not grant venue entry.</p><p id="er" role="alert"></p><button id="pay" class="cta">Confirm reservation · '+money(sum)+'</button>','reviewOrder');
@@ -582,13 +609,30 @@ function ticket(b,status){
 async function eventRequest(action,params={}){
  const key=localStorage.ssDevice||=crypto.randomUUID().replaceAll('-','');
  const r=await fetch('/api/reservations',{method:'POST',headers:{'Content-Type':'application/json','x-event-key':key,...(T?{Authorization:'Bearer '+T}:{})},body:JSON.stringify({action,...params})});
+ if(action==='pdf'&&r.ok)return r.blob();
  const result=await r.json();if(!r.ok)throw Error(result.error||'Ticket unavailable');return result
 }
-async function tickets(){
+let walletVersion=0;
+async function tickets(refresh=false){
+ refresh=refresh===true;
+ const version=++walletVersion;
+ const previous=refresh?$('#walletList'):null;
+ if(!previous){
  mod('My tickets','<div id="walletList" role="status">Loading tickets…</div>','wallet');
+ }
  const list=$('#walletList');
  const [events,standard]=await Promise.allSettled([eventRequest('wallet'),S.user?api('/bookings'):Promise.resolve([])]);
- if(!list.isConnected)return;
+ if(!list?.isConnected||version!==walletVersion)return;
+ const signature=JSON.stringify([events,standard]);
+ clearTimeout(list.updateTimer);
+ list.updateTimer=setTimeout(()=>{
+  if(list.isConnected&&!modal.hidden)tickets(true)
+ },5000);
+ if(refresh&&list.signature===signature)return;
+ const scroll=modal.querySelector('.card').scrollTop;
+ list.signature=signature;
+ list.observer?.disconnect();
+ for(const dialog of document.querySelectorAll('dialog.qrPass'))dialog.close();
  list.replaceChildren();
  const passes=[];
  for(const t of events.value||[]){
@@ -600,15 +644,22 @@ async function tickets(){
  });
  if(!passes.length)list.textContent='No active tickets yet.';
  if(events.status==='rejected'||standard.status==='rejected')list.append(' Some tickets could not load. Reopen My tickets to retry.');
- const observer=new IntersectionObserver(entries=>{
+ const observer=list.observer=new IntersectionObserver(entries=>{
   for(const item of entries)if(item.isIntersecting){
    observer.unobserve(item.target);item.target.loadCode()
   }
  },{root:modal.querySelector('.card'),rootMargin:'240px'});
  for(const {t,load,link,booking} of passes){
-  const controls='<div class="passActions">'+(t.entry?'':'<button type="button" class="seatQr">Show QR</button>')+(link?'<a href="'+link+'">Manage ticket →</a>':'<button class="bookingDetails">Details & PDF</button>')+'</div>';
+  const controls='<div class="passActions">'+(t.entry||t.archived?'':'<button type="button" class="seatQr">Show QR</button>')+(t.archived?'<button class="receipt">Download receipt</button>':link?'<a href="'+link+'">Manage ticket →</a>':'<button class="bookingDetails">Details & PDF</button>')+'</div>';
   list.insertAdjacentHTML('beforeend',stadiumPass(t,controls));
   const card=list.lastElementChild,slot=card.querySelector('.inlineCode');
+  if(t.archived)card.querySelector('.receipt').onclick=async()=>{
+   try{
+    const file=await eventRequest('pdf',{id:t.event,order:t.order});
+    const a=document.createElement('a');a.download='Seatzo-'+t.order+'.pdf';
+    a.href=URL.createObjectURL(file);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+   }catch(err){toast(err.message)}
+  };
   if(booking)card.querySelector('.bookingDetails').onclick=()=>ticket(booking);
   if(!slot)continue;
   let pending;
@@ -621,12 +672,13 @@ async function tickets(){
   };
   observer.observe(slot);
   card.querySelector('.seatQr').onclick=async()=>{
-   const src=await slot.loadCode();if(!src||!list.isConnected)return;
+   const src=await slot.loadCode();if(!src||!slot.isConnected)return;
    const dialog=document.createElement('dialog');dialog.className='qrPass';
    dialog.innerHTML='<strong>'+esc(t.title)+'</strong><p>Stand '+esc(t.no)+' · Row '+(t.r+1)+' · Seat '+(t.c+1)+'</p>'+gateLabels(t)+'<img alt="Ticket QR"><small>'+(t.reference?'Reservation reference only':'Seatzo check-in only')+' · No venue admission</small><button class="cta">Close</button>';
    dialog.querySelector('img').src=src;document.body.append(dialog);dialog.onkeydown=ev=>ev.stopPropagation();dialog.querySelector('button').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();dialog.showModal()
   }
  }
+ if(refresh)modal.querySelector('.card').scrollTop=scroll
 }
 (async()=>{
  acct();me();

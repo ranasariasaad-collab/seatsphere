@@ -4,11 +4,36 @@ if(PROD&&!process.env.JWT_SECRET)throw new Error('Set JWT_SECRET');
 const SECRET=process.env.JWT_SECRET||'dev-secret-change-me',BASE=(process.env.BASE_URL||process.env.RENDER_EXTERNAL_URL||`http://localhost:${PORT}`).replace(/\/$/,'');
 const DEV_OTP=process.env.OTP_DEV==='true'||(!PROD&&!process.env.SMS_PROVIDER),DEMO=process.env.DEMO_SOLD!=='false'; // DEMO_SOLD=false → no fake sold seats
 // ---------- database: Postgres when DATABASE_URL is set (hosting), otherwise SQLite file (localhost) ----------
-let Q;
+let Q,withInventory;
 if(process.env.DATABASE_URL){const{Pool}=require('pg'),pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:/localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL)?false:{rejectUnauthorized:false}});
- Q=async(s,p=[])=>{let i=0;return(await pool.query(s.replace(/\?/g,()=>'$'+ ++i),p)).rows}}
+ const run=client=>async(s,p=[])=>{let i=0;return(await client.query(s.replace(/\?/g,()=>'$'+ ++i),p)).rows};
+ Q=run(pool);
+ // Serialize scheduling and standalone bookings across Render instances.
+ withInventory=async fn=>{
+  const client=await pool.connect();
+  try{
+   await client.query('BEGIN');
+   await client.query('SELECT pg_advisory_xact_lock(738201,1)');
+   const result=await fn(run(client));
+   await client.query('COMMIT');
+   return result
+  }catch(error){await client.query('ROLLBACK');throw error}
+  finally{client.release()}
+ }
+}
 else{const f=process.env.DB_FILE||path.join(__dirname,'..','seatsphere.db');let D;try{D=new(require('node:sqlite').DatabaseSync)(f)}catch{D=require('better-sqlite3')(f)}D.exec('PRAGMA journal_mode=WAL');
- Q=async(s,p=[])=>(/^\s*select/i.test(s)||/RETURNING (rev|id)$/i.test(s))?D.prepare(s).all(...p):(D.prepare(s).run(...p),[])}
+ Q=async(s,p=[])=>(/^\s*select/i.test(s)||/RETURNING (rev|id)$/i.test(s))?D.prepare(s).all(...p):(D.prepare(s).run(...p),[]);
+ let queue=Promise.resolve();
+ withInventory=fn=>{
+  const result=queue.then(async()=>{
+   D.exec('BEGIN IMMEDIATE');
+   try{const value=await fn(Q);D.exec('COMMIT');return value}
+   catch(error){D.exec('ROLLBACK');throw error}
+  });
+  queue=result.catch(()=>{});
+  return result
+ }
+}
 const init=async()=>{for(const s of[...require('./delivery').schema,
  'CREATE TABLE IF NOT EXISTS judge_events(id TEXT PRIMARY KEY,rev INTEGER,data TEXT,expires BIGINT)',
  'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE,phone TEXT UNIQUE,hash TEXT)',
@@ -42,7 +67,7 @@ const taken=async(sid,date,i)=>{const t=new Set,[R,C]=dims(i);
   }
  }
  (await Q('SELECT seat FROM seats WHERE stadium=? AND event_date=? AND sec=?',[sid,date,i])).forEach(x=>t.add(x.seat));return t};
-const find=id=>stadiums.find(s=>s.id===id),okDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d))&&d>=new Date().toISOString().slice(0,10);
+const find=id=>stadiums.find(s=>s.id===id),okDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&typeof d==='string'&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d&&d>=new Date(Date.now()+19800000).toISOString().slice(0,10);
 const newId=()=>Date.now().toString(36)+crypto.randomBytes(3).toString('hex');
 const sessionTag=u=>crypto.createHmac('sha256',SECRET).update(u.id+'|'+(u.hash||'')).digest('hex');
 async function signedUser(token){
@@ -53,7 +78,7 @@ async function signedUser(token){
 }
 const sess=u=>({token:jwt.sign({id:u.id,name:u.name,tag:sessionTag(u)},SECRET,{expiresIn:'7d'}),user:{name:u.name,email:u.email||'',phone:u.phone||''}});
 const auth=async(q,s,n)=>{try{q.u=await signedUser((q.headers.authorization||'').slice(7));n()}catch{s.status(401).json({error:'Please log in first'})}};
-const isDup=e=>/CONSTRAINT|23505/.test(e&&e.code||'');
+const isDup=e=>/CONSTRAINT|23505/.test(e?.code||'')||[1555,2067].includes(e?.errcode);
 const A=f=>(rq,rs,n)=>f(rq,rs,n).catch(e=>{if(isDup(e))return rs.status(409).json({error:'Already exists'});console.error(e);rs.status(500).json({error:'Server error. Please try again.'})});
 const {ticketGates}=require('./demo');
 const shape=r=>{
@@ -148,10 +173,21 @@ app.post('/api/book',auth,A(async(q,s)=>{const{stadium,date,sec,seats,method,pay
  const tk=await taken(st.id,date,sec);if(ids.some(x=>tk.has(x)))return s.status(409).json({error:'Some seats were just taken. Please pick others.'});
  const sc=sections(st)[sec],total=ids.reduce((a,x)=>a+seatPrice(sc,+x.split('-')[0]),0),id='BK'+newId().toUpperCase();
  if(q.body.quotedTotal!==undefined&&q.body.quotedTotal!==total)return s.status(409).json({error:'Prices changed. Reload the map and review your seats.'});
- try{await Q(`INSERT INTO seats(stadium,event_date,sec,seat,booking_id) VALUES ${ids.map(()=>'(?,?,?,?,?)').join(',')}`,ids.flatMap(x=>[st.id,date,sec,x,id]))}catch(e){if(isDup(e))return s.status(409).json({error:'Some seats were just taken. Please pick others.'});throw e}
- /* ---- SIMULATED GATEWAY: charge `total` INR with a real provider here; on failure run DELETE FROM seats WHERE booking_id=? and return an error ---- */
  const last4=method==='card'&&q.body.simulation!==true?pay.card.replace(/\s/g,'').slice(-4):null;
- try{await Q('INSERT INTO bookings(id,user_id,stadium,stadium_name,addr,event_date,sec,sec_name,seats,total,method,last4,booked_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,q.u.id,st.id,st.name,st.addr,date,sec,`${sc.no} · ${sc.name}`,JSON.stringify(ids),total,method,last4,new Date().toISOString()])}catch(e){await Q('DELETE FROM seats WHERE booking_id=?',[id]);throw e}
+ try{
+  const booked=await withInventory(async db=>{
+   const field=k=>process.env.DATABASE_URL?"data::jsonb->>'"+k+"'":"json_extract(data,'$."+k+"')";
+   const matches=await db('SELECT id FROM judge_events WHERE '+field('stadium')+'=? AND '+field('date')+'=? LIMIT 1',[stadium,date]);
+   if(matches.length)return false;
+   await db(`INSERT INTO seats(stadium,event_date,sec,seat,booking_id) VALUES ${ids.map(()=>'(?,?,?,?,?)').join(',')}`,ids.flatMap(x=>[st.id,date,sec,x,id]));
+   await db('INSERT INTO bookings(id,user_id,stadium,stadium_name,addr,event_date,sec,sec_name,seats,total,method,last4,booked_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,q.u.id,st.id,st.name,st.addr,date,sec,`${sc.no} · ${sc.name}`,JSON.stringify(ids),total,method,last4,new Date().toISOString()]);
+   return true
+  });
+  if(!booked)return s.status(409).json({error:'This date has a scheduled event. Choose the match in the seat map.'})
+ }catch(e){
+  if(isDup(e))return s.status(409).json({error:'Some seats were just taken. Please pick others.'});
+  throw e
+ }
  const emailStatus=await delivery.enqueue(q,'',id,q.u.id);
  s.json({emailStatus,booking:shape({id,sec,stadium_name:st.name,addr:st.addr,event_date:date,sec_name:`${sc.no} · ${sc.name}`,seats:JSON.stringify(ids),total,method,last4})})}));
 
@@ -171,6 +207,6 @@ app.get('/stadium/:id',(q,s)=>{const x=find(q.params.id);if(!x)return s.status(4
  const ld=JSON.stringify({'@context':'https://schema.org','@type':'StadiumOrArena',name:x.name,url,maximumAttendeeCapacity:x.cap,address:{'@type':'PostalAddress',streetAddress:x.addr,addressLocality:x.city,addressCountry:x.country}}).replace(/</g,'\\u003c');
  s.type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(t)}</title><meta name="description" content="${esc(d)}"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="canonical" href="${url}"><meta property="og:title" content="${esc(t)}"><meta property="og:description" content="${esc(d)}"><meta property="og:url" content="${url}"><script type="application/ld+json">${ld}</script></head><body style="font-family:system-ui;max-width:640px;margin:40px auto;padding:0 16px"><h1>${esc(x.name)}</h1><p>${esc(x.addr)} · ${x.sport} · capacity ${x.cap.toLocaleString('en-IN')}</p><p><a href="/?s=${x.id}">Open the 3D seat map and book tickets →</a></p></body></html>`)});
 const delivery=require('./delivery').setup({app,Q,A,auth,signedUser,googleClient,clientId,BASE,find,sections,pdf:require('./demo').ticketsPDF});
-require('./demo')({app,Q,find,sections,dims,okDate,signedUser,delivery});
-setInterval(()=>Q('DELETE FROM judge_events WHERE expires<=?',[Date.now()]).catch(console.error),3600000).unref();
+require('./demo')({app,Q,find,sections,dims,okDate,signedUser,delivery,withInventory});
+// Expiration ends event operations. Retain receipts and their booking records.
 init().then(()=>app.listen(PORT,()=>console.log(`${BRAND} running at ${BASE}`+(process.env.DATABASE_URL?' (Postgres)':' (SQLite)')))).catch(e=>{console.error(e);process.exit(1)});
