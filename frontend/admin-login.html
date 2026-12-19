@@ -1,22 +1,53 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Owner sign-in · Seatzo</title>
-<link rel="stylesheet" href="/demo.css"><style>body{min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 80% 0%,#12474a,transparent 60%),#07121c}main{width:min(440px,92%)}article{padding:clamp(19px,6vw,35px);box-shadow:0 25px 55px #0004}h1{font-size:40px;margin:25px 0 14px}#button{min-height:45px;margin:25px 0}#msg{color:#ffce6b;margin:10px 0}a{color:#9ebbd1}small{margin-top:22px}</style><link rel="stylesheet" href="/office.css"><style>body{background:linear-gradient(#050b16b8,#070f1efa),url(/bowl.jpg) center/cover}main article{background:#101b2af7;border-top:3px solid #70e7ca}</style><link rel="icon" type="image/svg+xml" href="/seatzo-mark.svg"><link rel="apple-touch-icon" href="/icon192.png"><link rel="stylesheet" href="/seatzo.css"></head>
+<link rel="stylesheet" href="/demo.css"><style>body{min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 80% 0%,#12474a,transparent 60%),#07121c}main{width:min(440px,92%)}article{padding:clamp(19px,6vw,35px);box-shadow:0 25px 55px #0004}h1{font-size:40px;margin:25px 0 14px}#button{min-height:45px;margin:25px 0}#msg{color:#ffce6b;margin:10px 0}a{color:#9ebbd1}small{margin-top:22px}</style><link rel="stylesheet" href="/office.css"><style>body{background:linear-gradient(#050b16b8,#070f1efa),url(/bowl.jpg) center/cover}main article{background:#101b2af7;border-top:3px solid #70e7ca}</style><link rel="icon" type="image/svg+xml" href="/seatzo-mark.svg"><link rel="apple-touch-icon" href="/icon192.png"><link rel="stylesheet" href="/seatzo.css"><style>form{display:grid;gap:14px;margin:22px 0}form label{display:grid;gap:6px}form input{width:100%;font-size:16px}form [hidden]{display:none}form button{min-height:46px}#show{width:auto}form label.toggle{display:flex;align-items:center;font-size:14px}main{padding-block:20px}</style></head>
 <body><main><article><a href="/" class="logo"><img class="szBrand" src="/seatzo.svg" alt="Seatzo" width="150" height="30"></a>
-<h1>Admin sign-in</h1><p>Use the owner’s Google account to manage events, bookings and gate access.</p>
-<div id="button"></div><div id="msg" role="alert"></div><button hidden onclick="location.reload()">Try again</button>
+<h1>Admin sign-in</h1><p id="intro">Manage events, bookings and gate access.</p>
+<form method="post">
+<label>Email<input type="email" name="email" autocomplete="username" required></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<label hidden id="repeat">Confirm password<input type="password" name="confirmation" autocomplete="new-password" disabled></label>
+<label class="toggle"><input type="checkbox" id="show">Show password</label>
+<div id="msg" role="alert"></div>
+<button type="submit" disabled>Sign in</button>
+</form>
 <small>Private dashboard · Sign out on shared devices.</small><hr><a href="/">← Back to Seatzo</a></article></main>
 <script>
+const form=document.querySelector('form'),submit=form.querySelector('button'),msg=document.querySelector('#msg');
+const {email,password,confirmation}=form.elements;
+let setup=false;
 async function post(action,body={}){
- const r=await fetch('/api/admin/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-SS-Admin':'1'},body:JSON.stringify(body)});
+ const headers={'Content-Type':'application/json','X-SS-Admin':'1'};
+ if(action!=='login'&&localStorage.t)headers.Authorization='Bearer '+localStorage.t;
+ const r=await fetch('/api/admin/'+action,{method:'POST',headers,body:JSON.stringify(body)});
  const data=await r.json();if(!r.ok)throw Error(data.error);return data
 }
-function fail(err){document.getElementById('msg').textContent=err.message;document.getElementById('button').hidden=true;document.querySelector('button[onclick]').hidden=false}
-async function start(){
- const {clientId,nonce}=await post('challenge');
- const host=document.getElementById('button');
- google.accounts.id.initialize({client_id:clientId,nonce,auto_select:false,callback:async({credential})=>{
- try{await post('login',{credential,nonce});location.reload()}catch(err){fail(err)}
- }});
- google.accounts.id.renderButton(host,{theme:'outline',size:'large',width:Math.min(360,host.clientWidth)})
-}
-</script><script src="https://accounts.google.com/gsi/client" async onload="start().catch(fail)" onerror="fail(Error('Google sign-in could not load. Check your connection.'))"></script></body></html>
+document.querySelector('#show').onchange=e=>{
+ password.type=confirmation.type=e.target.checked?'text':'password'
+};
+form.onsubmit=async e=>{
+ e.preventDefault();
+ if(submit.disabled)return;
+ if(setup&&password.value!==confirmation.value){msg.textContent='Passwords do not match.';return}
+ submit.disabled=true;msg.textContent='';
+ try{
+  await post(setup?'setup':'login',{email:email.value,password:password.value});
+  location.reload()
+ }catch(err){msg.textContent=err.message;submit.disabled=false}
+};
+post('status').then(data=>{
+ if(!data.configured){
+  if(!data.email){
+   document.querySelector('#intro').textContent='First setup requires the owner’s verified Seatzo session. Sign in to Seatzo and reopen this page.';
+   form.hidden=true;form.style.display='none';return
+  }
+  setup=true;
+  document.querySelector('h1').textContent=submit.textContent='Set admin password';
+  document.querySelector('#intro').textContent='Choose a separate password for the admin panel. Use at least 12 characters.';
+  email.value=data.email;email.readOnly=true;
+  password.autocomplete='new-password';password.minLength=12;
+  document.querySelector('#repeat').hidden=false;confirmation.disabled=false;confirmation.required=true
+ }
+ submit.disabled=false
+}).catch(()=>{msg.textContent='Unable to load sign-in. Reload to retry.'})
+</script></body></html>

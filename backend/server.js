@@ -37,6 +37,7 @@ else{const f=process.env.DB_FILE||path.join(__dirname,'..','seatsphere.db');let 
 const init=async()=>{for(const s of[...require('./delivery').schema,
  'CREATE TABLE IF NOT EXISTS judge_events(id TEXT PRIMARY KEY,rev INTEGER,data TEXT,expires BIGINT)',
  'CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE,phone TEXT UNIQUE,hash TEXT)',
+ 'CREATE TABLE IF NOT EXISTS seatzo_admin_credentials(id TEXT PRIMARY KEY,password_hash TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS google_accounts(subject TEXT PRIMARY KEY,uid TEXT UNIQUE NOT NULL REFERENCES users(id))',
  'CREATE TABLE IF NOT EXISTS bookings(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,stadium TEXT NOT NULL,stadium_name TEXT,addr TEXT,event_date TEXT NOT NULL,sec INTEGER NOT NULL,sec_name TEXT,seats TEXT NOT NULL,total INTEGER NOT NULL,method TEXT,last4 TEXT,booked_at TEXT)',
  'CREATE TABLE IF NOT EXISTS seats(stadium TEXT,event_date TEXT,sec INTEGER,seat TEXT,booking_id TEXT,PRIMARY KEY(stadium,event_date,sec,seat))','CREATE INDEX IF NOT EXISTS seats_booking_idx ON seats(booking_id)']) await Q(s)};
@@ -195,7 +196,7 @@ app.post('/api/book',auth,A(async(q,s)=>{const{stadium,date,sec,seats,method,pay
 const page=fs.readFileSync(path.join(__dirname,'..','frontend','public','index.html'),'utf8');
 const list='<ul>'+stadiums.map(x=>`<li><a href="/stadium/${x.id}">${esc(x.name)}, ${esc(x.city)}</a> – ${esc(x.addr)}</li>`).join('')+'</ul>';
 app.get('/index.html',(q,s)=>s.redirect(301,'/'));
-require('./admin')({app,Q,googleClient,clientId,PROD,A});
+require('./admin')({app,Q,signedUser,PROD,A});
 app.get('/events',(req,res)=>res.sendFile(path.join(__dirname,'..','frontend','public','demo.html')));
 app.get('/demo.html',(req,res)=>res.redirect(302,'/events'+(req.originalUrl.includes('?')?req.originalUrl.slice(req.originalUrl.indexOf('?')):'')));
 app.use(express.static(path.join(__dirname,'..','frontend','public'),{index:false}));

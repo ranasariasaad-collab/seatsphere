@@ -2,18 +2,19 @@
 const crypto=require('crypto'),path=require('path');
 const digest=value=>crypto.createHash('sha256').update(value).digest('hex');
 const random=()=>crypto.randomBytes(32).toString('hex');
-// Public identifier only. Authorization requires a Google-signed, nonce-bound ID token.
+const bcrypt=require('bcryptjs');
+// Public identifier. Initial enrollment also requires a verified owner session.
 const ownerDigest='921c4d0139a326d4d2e62b80057b404cde3e1a4d25b031f92379309f0f9e4f11';
-module.exports=function({app,Q,googleClient,clientId,PROD,A}){
- const sessions=new Map(),challenges=new Map(),rates=new Map();
- const name=PROD?'__Host-ssOwner':'ssOwner',challenge=name+'Challenge';
+module.exports=function({app,Q,signedUser,PROD,A}){
+ const sessions=new Map(),rates=new Map();
+ const name=PROD?'__Host-ssOwner':'ssOwner';
  const options={httpOnly:true,sameSite:'strict',secure:PROD,path:'/'};
  const read=(req,key)=>req.headers.cookie?.split(/;\s*/).find(x=>x.startsWith(key+'='))?.slice(key.length+1)||'';
  const session=req=>digest(read(req,name));
  const active=req=>sessions.get(session(req))>Date.now();
  const ttl=8*3600000;
  setInterval(()=>{
-  for(const store of [sessions,challenges])for(const [k,v] of store)if(v<=Date.now())store.delete(k);
+  for(const [k,v] of sessions)if(v<=Date.now())sessions.delete(k);
   rates.clear()
  },60000).unref();
  const noCache=(req,res,next)=>{
@@ -28,29 +29,49 @@ module.exports=function({app,Q,googleClient,clientId,PROD,A}){
   if(req.method!=='POST'||!req.is('application/json')||req.get('x-ss-admin')!=='1'||req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'Use the admin page.'});
   next()
  });
- app.post('/api/admin/challenge',(req,res)=>{
-  if(!googleClient)return res.status(503).json({error:'Google login is unavailable.'});
+ const isOwner=email=>typeof email==='string'&&digest(email.trim().toLowerCase())===ownerDigest;
+ async function verifiedOwner(req){
+  const auth=req.get('authorization');
+  if(!auth?.startsWith('Bearer '))return null;
+  let user;
+  try{user=await signedUser(auth.slice(7))}catch{return null}
+  const [account]=await Q('SELECT users.email FROM users JOIN google_accounts ON users.id=google_accounts.uid WHERE users.id=?',[user.id]);
+  return isOwner(account?.email)?account.email:null
+ }
+ function enter(req,res){
+  const key=random();
+  sessions.delete(session(req));
+  sessions.set(digest(key),Date.now()+ttl);
+  res.cookie(name,key,{...options,maxAge:ttl}).json({ok:true})
+ }
+ const limit=(req,res,next)=>{
   const ip=req.ip;
   rates.set(ip,(rates.get(ip)||0)+1);
-  if(rates.get(ip)>30)return res.status(429).json({error:'Please wait a minute and retry.'});
-  const nonce=random(),key=random();
-  challenges.set(digest(key+nonce),Date.now()+300000);
-  res.cookie(challenge,key,{...options,maxAge:300000}).json({clientId,nonce})
- });
- app.post('/api/admin/login',async(req,res)=>{
-  const {nonce,credential}=req.body||{};
-  const attempt=digest(read(req,challenge)+String(nonce));
-  const until=challenges.get(attempt);challenges.delete(attempt);
-  res.clearCookie(challenge,options);
-  const deny=()=>res.status(403).json({error:'Owner access only. Reload and select the authorized Google account.'});
-  if(!googleClient||!until||until<=Date.now()||typeof credential!=='string'||credential.length>7000)return deny();
-  try{
-   const p=(await googleClient.verifyIdToken({idToken:credential,audience:clientId})).getPayload();
-   if(!p?.sub||p.nonce!==nonce||p.email_verified!==true||typeof p.email!=='string'||digest(p.email.toLowerCase())!==ownerDigest)return deny();
-   const key=random();sessions.delete(session(req));sessions.set(digest(key),Date.now()+ttl);
-   return res.cookie(name,key,{...options,maxAge:ttl}).json({ok:true})
-  }catch{return deny()}
- });
+  if(rates.get(ip)>10)return res.status(429).json({error:'Please wait a minute and retry.'});
+  next()
+ };
+ const credential=async()=>(await Q('SELECT password_hash FROM seatzo_admin_credentials WHERE id=?',[ownerDigest]))[0];
+ const valid=p=>typeof p==='string'&&Array.from(p).length>=12&&Buffer.byteLength(p)<=72;
+ app.post('/api/admin/status',A(async(req,res)=>{
+  if(await credential())return res.json({configured:true});
+  res.json({configured:false,email:await verifiedOwner(req)})
+ }));
+ app.post('/api/admin/setup',limit,A(async(req,res)=>{
+  const {email,password}=req.body||{};
+  if(!isOwner(email)||!(await verifiedOwner(req)))return res.status(403).json({error:'Verified owner session required.'});
+  if(!valid(password))return res.status(400).json({error:'Use at least 12 characters and at most 72 bytes.'});
+  const hash=await bcrypt.hash(password,12);
+  const rows=await Q('INSERT INTO seatzo_admin_credentials(id,password_hash) VALUES(?,?) ON CONFLICT(id) DO NOTHING RETURNING id',[ownerDigest,hash]);
+  if(!rows.length)return res.status(409).json({error:'Password already set. Reload to sign in.'});
+  enter(req,res)
+ }));
+ app.post('/api/admin/login',limit,A(async(req,res)=>{
+  const {email,password}=req.body||{};
+  const row=await credential();
+  if(!row||!valid(password)||!await bcrypt.compare(password,row.password_hash)||!isOwner(email))
+   return res.status(403).json({error:'Incorrect email or password.'});
+  enter(req,res)
+ }));
  app.use('/api/admin',(req,res,next)=>active(req)?next():res.status(401).json({error:'Admin sign-in required.'}));
  app.post('/api/admin/logout',(req,res)=>{
   sessions.delete(session(req));res.clearCookie(name,options).json({ok:true})

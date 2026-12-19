@@ -21,7 +21,7 @@ Visit http://localhost:3000 for the stadium, /events for public bookings and /ad
 
 ## Configuration
 
-Copy .env.example to .env and run npm run start:env for custom settings. Set JWT_SECRET to a random private value. For Google login, set GOOGLE_CLIENT_ID and register http://localhost:3000 as an authorized JavaScript origin on the Web client. The original owner restriction remains in backend/admin.js. Only the authorized Google account can enter.
+Copy .env.example to .env and run npm run start:env for custom settings. Set JWT_SECRET to a random private value. For Google login, set GOOGLE_CLIENT_ID and register http://localhost:3000 as an authorized JavaScript origin on the Web client. Open /admin from the verified owner’s signed-in Seatzo browser once to set a dedicated admin password. Subsequent admin logins require the owner email and that password. The owner identifier remains in backend/admin.js. Preserve seatzo_admin_credentials when migrating databases.
 
 For Render use the repository root, Node 24, npm ci --omit=optional and npm start. Set BASE_URL to the exact HTTPS origin and DATABASE_URL to the private Neon connection string. Register that origin with Google. Preserve existing production secrets when updating. render.yaml is a template for a fresh deployment. Never commit .env, databases or generated sender code.
 

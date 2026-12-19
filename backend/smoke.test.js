@@ -25,5 +25,13 @@ test('Seatzo serves the split frontend, API and owner sign-in', async t => {
   }
   assert.ok((await (await get('/')).text()).includes('href="https://seatzo.example/"'))
   assert.equal((await (await get('/api/google')).json()).clientId,'seatzo-test.apps.googleusercontent.com')
+  const page=await (await get('/admin')).text()
+  assert.match(page,/type="password"/)
+  assert.doesNotMatch(page,/accounts.google.com/)
+  for(const route of ['setup','login']){
+    const result=await fetch('http://127.0.0.1:'+port+'/api/admin/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-SS-Admin':'1'},body:'{}'})
+    assert.equal(result.status,403)
+    assert.equal(result.headers.get('set-cookie'),null)
+  }
   assert.equal((await get('/backend/sender.gs')).status,404)
 })
