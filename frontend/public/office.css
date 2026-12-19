@@ -65,9 +65,9 @@ input:not([type=checkbox]),select{font-size:16px;min-width:0}
 @media(max-width:650px){.trend small{font-size:10px}.trend>div{gap:2px}}
 
 .venueShot{display:block;width:100%;aspect-ratio:2.6;object-fit:cover;border-radius:12px;margin:0 0 14px}
-.arenaThumb{object-fit:cover;border-radius:9px}
-#arenaList button:has(.arenaThumb),#venueButton:has(.arenaThumb){grid-template-columns:62px minmax(0,1fr) auto}
-@media(max-width:540px){.arenaThumb{width:44px;height:38px}#arenaList button:has(.arenaThumb),#venueButton:has(.arenaThumb){grid-template-columns:44px minmax(0,1fr) auto}}
+.arenaThumb{flex:none;width:62px;height:46px;margin:0;object-fit:cover;border-radius:9px}
+#venueButton .arenaText,#arenaList .arenaText{text-transform:none;white-space:normal;word-break:normal}
+@media(max-width:540px){.arenaThumb{width:44px;height:38px}}
 .listing img.venueShot{max-width:none;width:100%;height:auto;object-fit:cover}
 
 /* Event purchase pages only */
