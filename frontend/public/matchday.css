@@ -1,0 +1,131 @@
+/* Seatzo matchday. Keep pass interiors and printable QR surfaces independent. */
+@media screen {
+:root{--volt:#bcfa54;--ice:#a9d5ff;--night:#080c14;--slate:#121b2a;--stroke:#ffffff21}
+body{font-variant-numeric:tabular-nums}
+:where(button,a,input,select,summary):focus-visible{outline:3px solid #4eaaff;outline-offset:3px}
+:is(button,.btn,a){-webkit-tap-highlight-color:transparent}
+@media(prefers-reduced-motion:no-preference){
+ :is(button,.btn,.listing,.libraryRows a){transition:background-color .18s,border-color .18s,box-shadow .18s,transform .18s}
+ @keyframes szEnter{from{opacity:.35;transform:translateY(7px)}}
+ dialog[open],#modal:not([hidden]) .card,#seatp:not([hidden]),.workspace,.metrics{animation:szEnter .23s ease-out}
+}
+@media(hover:hover){
+ .listing:hover{transform:translateY(-4px);box-shadow:0 18px 38px #172c471c}
+ .primary:hover,#dock #list:hover{filter:brightness(1.08)}
+}
+/* Stadium */
+body:has(#c){--lime:var(--volt);--glass:#0c1422ed;--panel:#101927}
+body .top{background:linear-gradient(180deg,#050a14fa,#050a14b0 65%,transparent)}
+.top .chooser,.top .eventLink,#lightMode,#rail .zoom,#rail>button:not(#askSeatzo),#viewTools,#cinema{
+ background:#0d1625e8;border:1px solid var(--stroke);box-shadow:inset 0 1px #ffffff0a,0 8px 24px #0002;backdrop-filter:blur(15px)
+}
+.top #acct #mt,.top #acct #mt:hover,#rail #askSeatzo{background:var(--volt);color:#0d1806;border-color:transparent;box-shadow:0 4px 22px #aaff3515}
+.top #profile{background:#1b293e;color:var(--ice)}
+#info .sport{display:flex;align-items:center;gap:7px;color:var(--volt);letter-spacing:.16em}
+#info .sport i{width:19px;height:9px;border-radius:0;background:repeating-linear-gradient(90deg,var(--volt) 0 4px,transparent 4px 7px);transform:skewX(-22deg);box-shadow:none;margin:0}
+#info h1{font-size:clamp(27px,3.05vw,50px);letter-spacing:-.018em;text-wrap:balance;text-shadow:0 2px 12px #000a}
+#info .sub{font-size:12px;color:#e1ecff}
+#rail #focusView{display:grid;place-items:center;padding:0;border-radius:12px}
+body.focused :is(.top,#info,#dockWrap,#lightMode,#eventLayers,#rail>*:not(#focusView)){visibility:hidden;pointer-events:none}
+body.focused #rail #focusView{background:var(--volt);color:#101910}
+#dockWrap #featured,#dockWrap #dock{border:1px solid #d2e2ff33;border-radius:19px;background:linear-gradient(120deg,#18253af5,#0a1220f5);box-shadow:0 12px 36px #0005,inset 0 1px #ffffff0b;backdrop-filter:blur(18px)}
+#dockWrap #featured time{color:var(--volt);border-right:1px dashed #ffffff4a;width:48px;padding-right:9px;flex:none;font:700 17px/1 Barlow}
+#featured strong{white-space:nowrap;font-weight:800}
+#featured button{border-radius:12px;color:white}
+#featured a b{background:#ffffff10;color:var(--volt);border:1px solid #bcfa5445}
+#dock #list{background:var(--volt)}
+#dock #vip{background:#f9bf5610}
+#seatp,#modal .card:not(:has(.story)),.wallet .card{background:linear-gradient(160deg,#172539 0,#0e1624 260px);border-color:#ffffff25}
+#modal .card,#seatp{box-shadow:0 24px 80px #0006}
+#modal :is(input,select):focus,#seatp select:focus{border-color:var(--volt)}
+.stadiumPass .passBanner{background:linear-gradient(98deg,#08111e 6%,#0b1b30dc 53%,#07142855),url(/bowl.jpg) center/cover;border-bottom:4px solid var(--volt)}
+.stadiumPass{box-shadow:0 14px 28px #0003}
+@media(max-width:760px){
+ #info h1{font-size:clamp(21px,5.8vw,29px)}
+ #info .sub{font-size:11px}
+ #featured a{gap:6px}
+ #dockWrap #featured time{width:34px;padding-right:5px;font-size:14px}
+ #featured a b{padding:8px 6px}
+}
+@media(max-height:630px){#info h1{font-size:19px}#rail #focusView{display:none}}
+/* Event catalog */
+body.discover,body.boxOffice{background:#edf1f6;color:#0c1729;--mint:var(--volt);--dim:#506078}
+body.discover header,body.boxOffice header{background:#080f1c}
+body.discover #stage{background:linear-gradient(95deg,#080f1c 4%,#0a162afb 24%,#0b142635 75%),url(/bowl.jpg) 65% 52%/cover;color:white;padding-block:clamp(36px,4vw,65px) 76px}
+body.discover #stage h1{color:white;text-transform:uppercase;font:700 clamp(54px,7vw,100px)/.92 B;letter-spacing:-.025em}
+body.discover #stage small,.operations #stage>small{display:flex;align-items:center;gap:10px}
+body.discover #stage small:before,.operations #stage>small:before{content:"";width:26px;height:11px;transform:skewX(-20deg);background:repeating-linear-gradient(90deg,var(--volt) 0 5px,transparent 5px 9px)}
+body.discover .eventSearch{box-shadow:0 12px 32px #162f5015;border:1px solid #dce3eb;margin-bottom:16px}
+.fixtureFilters,.opLinks{display:flex;gap:8px;overflow:auto;padding:4px 0 10px;margin:0 0 16px;scrollbar-width:thin}
+.fixtureFilters button,.opLinks a{border-radius:99px;min-height:38px;white-space:nowrap;display:flex;align-items:center;justify-content:center;padding:8px 17px;font:800 13px M}
+.fixtureFilters button{background:white;color:#263650;border:1px solid #d4dce8}
+.fixtureFilters button[aria-pressed=true]{background:#101b2b;color:white;border-color:transparent}
+.fixtureFilters button[aria-pressed=true]:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--volt);margin-right:8px}
+body.discover .listing{display:flex;flex-direction:column;border-radius:22px;padding:16px;border:1px solid #d9e1ec;position:relative}
+body.discover .listing img.venueShot{width:calc(100% + 32px);margin:-16px -16px 0;height:155px;object-fit:cover;filter:saturate(1.15)}
+body.discover .listing .matchMark{margin:-54px -16px 14px;position:relative;background:linear-gradient(transparent,#081320e8);padding:12px 16px;height:54px;gap:7px}
+body.discover .matchMark b{height:34px;width:42px;border-radius:9px;border:none;background:var(--volt);color:#102014;font:800 12px M}
+body.discover .matchMark b:last-of-type{background:#c5e2ff;color:#0c2141}
+body.discover .matchMark :is(small,time){color:white;font-weight:800;text-shadow:0 1px 5px black}
+body.discover .listing .spread{font-size:13px;margin:0 0 10px;gap:5px}
+body.discover .listing p{margin:8px 0 16px;font-size:13px}
+body.discover .listing>strong{margin-top:auto;padding-top:12px;border-top:1px dashed #c3cddc;font:800 19px M}
+body.discover .listing>.row:last-child{margin:14px 0 0;gap:7px}
+body.discover .listing .btn{flex:auto;text-align:center;border-radius:12px;padding:11px 6px;font-size:13px}
+body.discover .listing .primary,body.boxOffice .eventTools .primary{background:var(--volt);color:#102006;border-color:transparent;font-weight:800}
+body.boxOffice #stage{border-radius:0 0 24px 24px}
+body.boxOffice #panel article:not(.ticketCard){border-radius:20px;box-shadow:0 8px 24px #16253a08}
+body.boxOffice.fans nav button.active{box-shadow:inset 0 -3px #101a30}
+@media(max-width:650px){
+ body.discover #stage{background-image:linear-gradient(90deg,#080f1cf7,#080f1c33),url(/bowl.jpg);padding-block:32px 64px}
+ .fixtureFilters button,.opLinks a{padding:8px 12px;font-size:12px}
+ body.discover .cards{grid-template-columns:minmax(0,1fr)}
+}
+/* Organizer */
+body.operations,body:has(form #repeat){--mint:var(--volt);--dim:#b6c5db;--line:#29384e}
+body.operations{background:radial-gradient(ellipse 70% 420px at 10% 0,#122641,transparent),#080e18}
+.operations header{background:transparent}
+.operations #stage{padding:clamp(20px,3vw,38px);background:linear-gradient(95deg,#0e2037 4%,#0e2037f2 35%,#0e203735),url(/bowl.jpg) center 46%/cover}
+.operations #stage h1{font-size:clamp(36px,4.6vw,66px);text-wrap:balance}
+.operations nav:empty{display:none}
+.opLinks{margin:14px 0 4px}
+.opLinks a{border:1px solid #30415b;background:#141f30;color:#eef5ff;gap:8px}
+.opLinks a:hover,.opLinks a:focus-visible{border-color:var(--volt)}
+.workspace{align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px}
+.workspace article,#orders,#senderSettings{scroll-margin-top:20px;border-radius:22px;background:linear-gradient(145deg,#152236,#0e1827);border:1px solid #2b3a51;padding:clamp(16px,2vw,28px)}
+.workspace h2,#orders h2,#senderSettings h2{font:800 23px/1.2 M;text-transform:none;letter-spacing:-.035em;margin:0 0 18px}
+.workspace form[data-form=create] :is(label,input,select,button){text-transform:none}
+.workspace input:not([type=checkbox]),#orders input,form:has(#repeat) input:not([type=checkbox]){background:#091321;border:1px solid #344861;border-radius:12px;min-height:46px}
+.workspace #venueButton{background:#1a3043;border-color:#40607b}
+.workspace #venueButton:hover{border-color:var(--volt)}
+.libraryRows{max-height:440px;overflow:auto;margin:12px 0 16px;scrollbar-color:#4c637d transparent;scrollbar-width:thin}
+.libraryRows .row[hidden]{display:none}
+.libraryRows .row{margin:0;border-bottom:1px solid #ffffff12}
+.libraryRows .btn{width:100%;background:transparent;padding:13px 8px;color:#e4edff;border:none;font-size:14px}
+.libraryRows .btn:hover{background:#20344c;color:var(--volt)}
+.operations .metrics article{border-top:3px solid var(--volt);background:linear-gradient(135deg,#1c2a40,#101b2b)}
+.operations .metrics article:nth-child(even){border-color:var(--ice)}
+.operations .metrics strong{font-size:clamp(26px,3vw,46px)}
+body:has(#repeat) main article{border-top-color:var(--volt);background:#101b2afa;border-radius:24px}
+form:has(#repeat) button{background:var(--volt);color:#101b27;font-weight:800}
+@media(max-width:780px){.workspace{grid-template-columns:minmax(0,1fr)}.libraryRows{max-height:325px}}
+}
+
+@media screen {
+ .top #su{color:#101807!important;background:var(--volt);border-color:transparent}
+ .fixtureFilters,.opLinks{flex-wrap:wrap;overflow:visible}
+ #modal .pass{background:linear-gradient(110deg,#0f1a2b 16%,#112136d6),url(/bowl.jpg) center/cover;border-left:4px solid var(--volt)}
+ .reservation .summaryCard{border-top:4px solid var(--volt)}
+ .reservation .summaryCard hr{border-top:1px dashed var(--line)}
+ .reservation #timer:not(:empty){padding:6px 10px;background:#ffe6ad;color:#432d04;border-radius:9px;font:800 14px M}
+ .reservation .summaryCard button.primary{min-height:48px;border-radius:13px;font-weight:800}
+ .reservation input:not([type=checkbox]):focus,.reservation select:focus{outline:2px solid #438eed;outline-offset:2px}
+ .stadiumPass .passGates{background:#e6f0fc}
+ .stadiumPass .passStub{border-top-style:dashed}
+ @media(max-width:940px){#rail #exterior span{display:none}}
+ @media(max-width:550px){
+  .fixtureFilters,.opLinks{gap:5px}
+  .fixtureFilters button,.opLinks a{font-size:11px;padding:7px 9px;min-height:36px}
+  .fixtureFilters button[aria-pressed=true]:before{display:none}
+ }
+}
