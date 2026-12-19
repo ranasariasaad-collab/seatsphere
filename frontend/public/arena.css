@@ -183,3 +183,147 @@ body.ownerLogin form button{background:#5263fa;color:white}
   body #dockWrap #hint{color:#243356;text-shadow:none}
  }
 }
+/* Seat preview ticket */
+@media screen {
+ body.panorama.inside:not(.media) #cinema{
+  inset:auto auto max(22px,env(safe-area-inset-bottom)) 50%;
+  transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);
+  display:flex;align-items:center;gap:20px;padding:10px;
+  background:linear-gradient(115deg,#212938f5,#0d121def 65%);border:1px solid #ffffff36;
+  box-shadow:0 16px 52px #0009,inset 0 1px #ffffff14;backdrop-filter:blur(22px);border-radius:23px;
+  color:white;pointer-events:auto;font-variant-numeric:tabular-nums
+ }
+ #cinema #sectionInfo{display:flex;flex:1;gap:16px;text-shadow:none;min-width:0;background:none;padding:0;border:none}
+ .standStub{flex:none;display:grid;place-items:center;gap:3px;background:var(--volt);color:#101708;padding:8px 10px;border-radius:14px;min-width:66px}
+ .standStub small,#seatFare small{font:800 9px/1.1 Manrope;letter-spacing:.14em;text-transform:uppercase;color:inherit}
+ #cinema #sectionNumber{font:700 32px/.96 Barlow;letter-spacing:0}
+ .seatIdentity{min-width:0;max-width:260px}
+ #cinema #standName{font:800 15px/1.28 Manrope;letter-spacing:-.02em;text-transform:none;text-wrap:balance;overflow-wrap:anywhere}
+ .seatMeta{display:flex;align-items:center;flex-wrap:wrap;gap:3px 9px;margin-top:5px}
+ #cinema #rowNumber,#seatGate{font:700 12px/1.3 Manrope;color:#c6d2e5;margin:0;white-space:nowrap}
+ #seatGate:not(:empty){padding-left:9px;border-left:1px solid #ffffff42}
+ #seatFare{border-left:1px dashed #ffffff44;padding:3px 0 3px 18px;min-width:96px;margin-left:auto}
+ #seatFare small{display:block;color:#b6c4d8;margin-bottom:4px}
+ #previewPrice{font:800 20px/1.15 Manrope;color:var(--volt);white-space:nowrap}
+ #seatFare.unavailable #previewPrice{color:#ffac98}
+ #cinema #quick{gap:6px;flex:none}
+ #cinema #quick button{width:44px;height:46px;background:#ffffff0c;border:1px solid #ffffff30;border-radius:13px;transition:background .18s,transform .18s}
+ #cinema #quick button:disabled{opacity:.35}
+ #cinema #quick button:hover:not(:disabled){background:#ffffff20}
+ #cinema #quick #quickSelect{width:auto;min-width:135px;padding:0 18px;background:var(--volt);border:0;font:800 14px Manrope;text-transform:none;letter-spacing:0;margin-left:4px}
+ #cinema #quick #quickSelect:hover{background:#d6ff90}
+ body #chairHint{bottom:125px;border:1px solid #ffffff26;border-radius:30px;padding:8px 14px}
+ body.panorama.inside:not(.media) #viewTools{width:max-content;right:auto;background:#0e1522dd;border:1px solid #ffffff29;padding:4px;gap:2px;box-shadow:0 8px 24px #0003}
+ body.panorama #viewTools button{background:transparent;border:0}
+ body.panorama #viewTools button:hover{background:#ffffff17}
+ body.panorama #viewTools #wide{background:#eef4ff;color:#132030}
+ .inside #seatp{background:linear-gradient(145deg,#182330,#0c111b 55%);border-color:#ffffff20}
+ #seatp .seatHead h2{letter-spacing:-.04em}
+ #seatp .pitch{border-radius:10px 10px 28px 28px}
+ @media(max-width:740px) and (min-height:501px){
+  body.panorama.inside:not(.media) #cinema{display:grid;width:min(430px,calc(100% - 20px));grid-template-columns:minmax(0,1fr);gap:12px;bottom:max(10px,env(safe-area-inset-bottom));padding:12px;border-radius:21px}
+  #cinema #quick #quickSelect{flex:1;min-width:0;padding:0 6px}
+  #cinema #sectionInfo{gap:10px}
+  .standStub{min-width:52px;padding:8px 6px;border-radius:11px}
+  #cinema #sectionNumber{font-size:26px}
+  #cinema #standName{font-size:13px}
+  #cinema #rowNumber,#seatGate{font-size:11px}
+  #seatFare{min-width:0;padding-left:10px}
+  #previewPrice{font-size:16px}
+  body #chairHint{bottom:185px;font-size:10px}
+ }
+ @media(max-height:500px){
+  body.panorama.inside:not(.media) #cinema{padding:5px;gap:7px;bottom:7px;border-radius:15px;max-width:98vw}
+  #cinema #sectionInfo{gap:7px}
+  #cinema #standName,#cinema #rowNumber,#seatGate{font-size:10px}
+  #cinema #sectionNumber{font-size:22px}
+  #cinema #quick button{height:38px;width:36px;min-height:36px}
+  #cinema #quick #quickSelect{min-width:0;font-size:11px;padding:0 9px}
+  #seatFare{min-width:0;padding-left:7px}
+  .standStub{padding:6px;min-width:46px}
+  #previewPrice{font-size:14px}
+  body #chairHint{display:none!important}
+ }
+}
+/* Stadium and ticket office */
+@media screen{
+ body .top,body.discover header,body.boxOffice header{background:#090e15}
+ body.boxOffice header{box-shadow:0 0 0 100vmax #090e15}
+ .tierModel{display:none}
+ .seatBoard #info .sport{color:var(--volt)}
+ .seatBoard #info .sport i{background:var(--volt)}
+ @media(min-width:1000px) and (min-height:670px){
+  body:not(.focused,.inside){--bar:clamp(324px,27vw,400px)}
+  .seatBoard{background:radial-gradient(ellipse at 85% 0%,#203444,transparent 43%),#0d131d;color:white;border-left:1px solid #ffffff21}
+  .seatBoard #info{border-color:#ffffff21}
+  .seatBoard #info h1{color:white;letter-spacing:-.015em}
+  .seatBoard #info .sub,.seatBoard .boardTip{color:#afbed1}
+  .seatBoard .boardTitle{font-size:16px;letter-spacing:-.02em}
+  .seatBoard #dock button:not(#list){background:linear-gradient(100deg,#1e2b3d,#151e2c);border:1px solid #ffffff19;color:#fff;min-height:74px;gap:11px;padding:10px 14px}
+  .seatBoard #dock button:not(#list):hover{border-color:#bcfa54;transform:translateX(-3px)}
+  .seatBoard #dock button:not(#list):after{color:#c0cede}
+  .seatBoard #dock small{color:#c2cee1}
+  .seatBoard #dock :is(.swatch,#vip .icon){display:none}
+  #tierSlot .tierModel{display:block;flex:none;width:54px;height:46px}
+  body .seatBoard #dock #list{background:var(--volt);color:#0c1605!important}
+  .seatBoard #dock #vip:not(#list){background:linear-gradient(100deg,#322b23,#1b1c20);border-color:#ffcc662f}
+  #tierSlot #vip span{color:#ffdc92}
+  body #dockWrap #featured{background:#101824ed;border-radius:19px}
+ }
+ @media(max-width:999px) and (min-height:660px){
+  body:not(.inside,.focused) #dockWrap:has(#dock){background:#0c121df7;border-top:1px solid #ffffff26}
+  body:not(.inside) #dockWrap #dock{background:#0d131e}
+  body #dockWrap #dock button:not(#list){background:#1b2534;color:#f3f7ff;border-color:#ffffff14}
+  body #dockWrap #dock small{color:#c2d0df}
+  body #dockWrap #dock #list{background:var(--volt);color:#101608!important}
+  body #dockWrap #featured{background:#152233}
+  body #dockWrap #hint{color:#f0f5ff}
+ }
+ body #modal .card:not(:has(.story)),body #profileMenu{background:linear-gradient(140deg,#1b2b39,#0c131e 65%)}
+ body #modal .pass,body .stadiumPass .passBanner{background:linear-gradient(105deg,#08111b,#0d1d2dec 45%,#0c161e55),url(/bowl.jpg) center/cover}
+ body .stadiumPass .passGates{background:#e4f5ed}
+ body .stadiumPass .passPlaces b{color:#162937}
+ body .stadiumPass .passStub{border-top:1px dashed #a8b6c6}
+ body.discover,body.boxOffice{--blue:#173e36;background:#f0f3f1}
+ body.discover #stage{background:#101d23}
+ body.discover #stage:after{background:linear-gradient(98deg,#091319 10%,#0c1a20 35%,#0f1a2385 62%,transparent)}
+ body.discover #stage .spotCopy h1{letter-spacing:-.015em}
+ body.discover .listing .primary,body.discover .fixtureFilters button[aria-pressed=true]{background:#102824}
+ body.discover .listing .primary:hover{background:#20554a}
+ body.discover .listing>strong{color:#154135}
+ body.discover .listing .spread b{color:#395364}
+ body.discover .listing .matchMark b{border-radius:50% 50% 45% 45%;height:40px;width:40px;box-shadow:0 0 0 3px #101b24a1}
+ body.boxOffice #stage{background:linear-gradient(95deg,#071316 10%,#0c2825e8 44%,#131e2855),url(/bowl.jpg) center/cover}
+ body.boxOffice.fans nav{background:#f0f3f1}
+ body.boxOffice .reservation .summaryCard{border-top:5px solid #47ba88}
+ body.boxOffice .reservation button.primary{background:#113832;color:white}
+ @media(max-width:760px){
+  body.discover #stage:after{background:linear-gradient(15deg,#071117 8%,#08171ece 55%,#101b2345)}
+ }
+}
+/* Organizer */
+@media screen {
+ body.operations{background:#090f16;--line:#273342}
+ .operations header,.operations.organizerHome .opLinks,.operations.organizerEvent nav{background:#101923}
+ .operations .overview>div,.operations .workspace>article,.operations #senderSettings,.operations #orders,.operations .metrics article{background:linear-gradient(135deg,#182532,#111a26);border-color:#293847}
+ .operations .overview>div:first-child{background:linear-gradient(115deg,#c9fd6e,#98e550);color:#0c1c11}
+ .operations .overview>div:first-child span{color:#18351b}
+ .operations .overview>div:last-child{background:radial-gradient(circle at 95% 115%,#26615d,transparent 70%),#13202b}
+ .operations .opLinks button[aria-pressed=true],.operations.organizerEvent nav button.active{background:#baff58;color:#102108}
+ .operations .opLinks button:before,.operations.organizerEvent nav button:before{display:none!important}
+ .operations .workspaceIcon{width:19px;height:19px;flex:none;border-radius:0}
+ .operations .workspace input:not([type=checkbox]),.operations #orders input,.operations #orderResults .row{background:#0a121e}
+ .operations .libraryRows .btn:before{border-color:#7ce7c3}
+ .operations .libraryRows .btn:hover,.operations #venueButton{background:#1e3441}
+ body.ownerLogin{background:#090f16}
+ body.ownerLogin main{background:#121e29;border-color:#334450}
+ body.ownerLogin form button{background:var(--volt);color:#0a180b}
+ body.ownerLogin .entryArt{background-image:linear-gradient(180deg,#07161966,#1326331f 38%,#0a1725f7),url(/bowl.jpg)}
+ @media(max-width:959px){.operations .opLinks button,.operations.organizerEvent nav button{display:flex;align-items:center;justify-content:center;gap:7px}}
+ @media(prefers-reduced-motion:reduce){.seatBoard #dock button:hover{transform:none!important}}
+}
+@media screen {
+ body.panorama.inside:is(.checking,.approaching):not(.media) #cinema{width:fit-content}
+ body.panorama.inside:is(.checking,.approaching) #cinema #quick{display:none}
+ body.panorama.inside:is(.checking,.approaching) #cinema #sectionInfo{animation:none}
+}

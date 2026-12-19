@@ -11,7 +11,7 @@
 
 <link rel="preload" as="fetch" href="/api/stadiums" crossorigin>
 <link rel="stylesheet" href="/theme.css?v=guide1">
-<link rel="manifest" href="/manifest.json"><link rel="icon" type="image/svg+xml" href="/seatzo-mark.svg"><link rel="apple-touch-icon" href="/icon192.png"><link rel="stylesheet" href="/seatzo.css"><link rel="stylesheet" href="/passes.css"><link rel="stylesheet" href="/matchday.css?v=1"><link rel="stylesheet" href="/arena.css?v=1"></head><body>
+<link rel="manifest" href="/manifest.json"><link rel="icon" type="image/svg+xml" href="/seatzo-mark.svg"><link rel="apple-touch-icon" href="/icon192.png"><link rel="stylesheet" href="/seatzo.css"><link rel="stylesheet" href="/passes.css"><link rel="stylesheet" href="/matchday.css?v=1"><link rel="stylesheet" href="/arena.css?v=2"></head><body>
 <canvas id="c" aria-label="Interactive stadium. Drag to orbit and tap a stand to open its seats."></canvas>
 <div id="shade"></div>
 <header class="top">
@@ -30,16 +30,20 @@
  <div id="tag" hidden></div>
  <div id="dockWrap"><section id="featured" aria-label="Upcoming events" hidden><button data-step="-1" aria-label="Previous event">‹</button><a><time></time><span><strong></strong><small></small></span><b></b></a><button data-step="1" aria-label="Next event">›</button></section><div class="hint" id="hint"><i data-icon="hand"></i> Tap a stand to choose seats <em></em> Drag to rotate</div>
  <nav id="dock" aria-label="Find sections">
- <button id="upper" data-tier="1"><i class="swatch"></i><span>Upper tier<small></small></span></button>
- <button id="lower" data-tier="0"><i class="swatch"></i><span>Lower tier<small></small></span></button>
- <button id="vip" data-tier="2"><i data-icon="crown"></i><span>VIP suites<small></small></span></button>
+ <button id="upper" data-tier="1"><svg class="tierModel" viewBox="0 0 56 48" aria-hidden="true"><g transform="translate(0 30)" fill="#39404d"><path d="M3 0v5a25 9 0 0 0 50 0V0a25 9 0 0 1-50 0"/><ellipse cx="28" cy="0" rx="25" ry="9" stroke="#677183" fill="#161c28" stroke-width="2"/></g><g transform="translate(0 22)" fill="#39404d"><path d="M3 0v5a25 9 0 0 0 50 0V0a25 9 0 0 1-50 0"/><ellipse cx="28" cy="0" rx="25" ry="9" stroke="#677183" fill="#161c28" stroke-width="2"/></g><g transform="translate(0 14)" fill="#95bdff"><path d="M3 0v5a25 9 0 0 0 50 0V0a25 9 0 0 1-50 0"/><ellipse cx="28" cy="0" rx="25" ry="9" stroke="#95bdff" fill="#161c28" stroke-width="2"/></g><ellipse cx="28" cy="14" rx="15" ry="5" fill="#34485a"/></svg><i class="swatch"></i><span>Upper tier<small></small></span></button>
+ <button id="lower" data-tier="0"><svg class="tierModel" viewBox="0 0 56 48" aria-hidden="true"><g transform="translate(0 30)" fill="#64f2d3"><path d="M3 0v5a25 9 0 0 0 50 0V0a25 9 0 0 1-50 0"/><ellipse cx="28" cy="0" rx="25" ry="9" stroke="#64f2d3" fill="#161c28" stroke-width="2"/></g><g transform="translate(0 22)" fill="#39404d"><path d="M3 0v5a25 9 0 0 0 50 0V0a25 9 0 0 1-50 0"/><ellipse cx="28" cy="0" rx="25" ry="9" stroke="#677183" fill="#161c28" stroke-width="2"/></g><g transform="translate(0 14)" fill="#39404d"><path d="M3 0v5a25 9 0 0 0 50 0V0a25 9 0 0 1-50 0"/><ellipse cx="28" cy="0" rx="25" ry="9" stroke="#677183" fill="#161c28" stroke-width="2"/></g><ellipse cx="28" cy="14" rx="15" ry="5" fill="#34485a"/></svg><i class="swatch"></i><span>Lower tier<small></small></span></button>
+ <button id="vip" data-tier="2"><svg class="tierModel" viewBox="0 0 56 48" aria-hidden="true"><g transform="translate(0 30)" fill="#39404d"><path d="M3 0v5a25 9 0 0 0 50 0V0a25 9 0 0 1-50 0"/><ellipse cx="28" cy="0" rx="25" ry="9" stroke="#677183" fill="#161c28" stroke-width="2"/></g><g transform="translate(0 22)" fill="#ffcb72"><path d="M3 0v5a25 9 0 0 0 50 0V0a25 9 0 0 1-50 0"/><ellipse cx="28" cy="0" rx="25" ry="9" stroke="#ffcb72" fill="#161c28" stroke-width="2"/></g><g transform="translate(0 14)" fill="#39404d"><path d="M3 0v5a25 9 0 0 0 50 0V0a25 9 0 0 1-50 0"/><ellipse cx="28" cy="0" rx="25" ry="9" stroke="#677183" fill="#161c28" stroke-width="2"/></g><ellipse cx="28" cy="14" rx="15" ry="5" fill="#34485a"/></svg><i data-icon="crown"></i><span>VIP suites<small></small></span></button>
  <button id="list" class="cta"><i data-icon="list"></i>All sections</button>
  </nav></div>
 </main>
 <button id="exitView" class="float"><i data-icon="left"></i>Stadium</button>
 <div id="viewTools"><div><strong id="viewLabel"></strong><small id="renderNote">3D seat preview</small></div><button id="wide" aria-label="Expand seat view"><i data-icon="expand"></i></button><button id="compare">Pin view</button><button id="saveView"><i data-icon="save"></i>Save 4K</button></div>
 <div id="chairHint">Drag to look around · Tap a nearby seat to preview</div><div id="cinema">
- <div id="sectionInfo"><b id="sectionNumber"></b><span><strong id="standName"></strong><small id="rowNumber"></small></span></div>
+ <div id="sectionInfo" aria-live="polite" aria-atomic="true">
+  <div class="standStub"><small>Stand</small><b id="sectionNumber"></b></div>
+  <div class="seatIdentity"><strong id="standName"></strong><div class="seatMeta"><span id="rowNumber"></span><span id="seatGate"></span></div></div>
+  <div id="seatFare"><small>Price</small><b id="previewPrice"></b></div>
+ </div>
  <div id="quick"><button id="prevSeat" aria-label="Previous seat"><i data-icon="left"></i></button><button id="nextSeat" aria-label="Next seat"><i data-icon="right"></i></button><button class="cta" id="quickSelect"></button></div>
 </div>
 <aside id="seatp" hidden></aside>
@@ -52,7 +56,7 @@
 <script defer src="/konva.min.js"></script>
 
 <script src="/graphics.js"></script>
-<script src="/passes.js?v=booking2"></script><script src="/practice.js?v=booking2"></script><script src="/ticket-delivery.js?v=booking2"></script><script src="/app.js?v=booking2"></script>
+<script src="/passes.js?v=booking2"></script><script src="/practice.js?v=booking2"></script><script src="/ticket-delivery.js?v=booking2"></script><script src="/app.js?v=frontrow"></script>
 <script src="/seat-guide.js"></script>
 <script>
 {

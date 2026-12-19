@@ -68,6 +68,24 @@ async function copyScript(){
 
 
 document.body.classList.add(studio?'operations':'fans');
+const workspaceIcons={
+ eventLibrary:'M3 5h18v16H3z M7 3v4m10-4v4M3 10h18M7 14h3m4 0h3M7 17h3',
+ createBox:'M12 4v16M4 12h16',
+ orders:'M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 6v2m0 3v2m0 3v2',
+ senderSettings:'M3 5h18v14H3zM3 6l9 7 9-7',
+ Dashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ Manage:'M3 7h5m4 0h9M3 17h9m4 0h5M8 4h4v6H8zM12 14h4v6h-4z',
+ Sheets:'M4 3h16v18H4zM4 9h16M4 15h16M10 9v12',
+ Gate:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M3 12h18',
+ Book:'M5 4h14v9H5zM3 11v7h18v-7M6 18v3m12-3v3',
+ Inbox:'M3 13l3-9h12l3 9v7H3zM3 13h6l1 3h4l1-3h6'
+};
+function workspaceNav(selector){
+ for(const button of document.querySelectorAll(selector)){
+  const path=workspaceIcons[button.dataset.section||button.dataset.v];
+  if(path)button.insertAdjacentHTML('afterbegin','<svg class="workspaceIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>')
+ }
+}
 function countdown(){
  for(const el of document.querySelectorAll('[data-start]')){
  const mins=Math.ceil((Date.parse(el.dataset.start+'+05:30')-Date.now())/60000);
@@ -306,6 +324,7 @@ async function home(){
   $('.workspace').hidden=!['eventLibrary','createBox'].includes(selected.dataset.section)
  }
  for(const button of sections)button.onclick=()=>showSection(button);
+ workspaceNav('.opLinks button');
  showSection(sections[0])
 }
 const busy=()=>new Set([...e.held,...e.blocked,...e.sold]);
@@ -604,6 +623,7 @@ function render(){
  if(!tabs.includes(tab)&&(tab!=='Checkout'||!e.own||gateMode))tab=tabs[0];
  $('#stage').innerHTML=`<small>${gateMode?'GATE OPERATIONS':e.admin?'EVENT MANAGEMENT':'SEATZO'} / ${esc(e.category)}</small><h1>${esc(e.title)}</h1><p>${esc(e.venue)} · ${eventDate(e.date)} · ${e.time} IST</p>${gateMode?'':`<div class="row">${btn('share',hi?'फैन लिंक':'Share event')}${e.admin?btn('staff','Gate link'):''}${btn('fav',localStorage['fav'+id]?'★ Saved':'☆ Save event')}${view()}<a class="btn" target="_blank" rel="noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(e.venue+' weather forecast '+e.date)}">Weather ↗</a></div>`}`;
  $('nav').innerHTML=tabs.map(k=>btn('tab',tr(k),k,k===tab?'active':'')).join('');
+ if(studio)workspaceNav('nav button');
  if(!studio&&!gateMode){
   document.body.classList.add('boxOffice');fanBanner();
   if(e.archived){$('nav').innerHTML='Archived event · Receipts only';$('.eventTools').replaceChildren()}
