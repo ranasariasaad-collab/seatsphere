@@ -744,7 +744,7 @@ function build(st){
  if(window.requestIdleCallback)requestIdleCallback(prepare,{timeout:1300});else setTimeout(prepare,180)
 }
 function fit(){
- const aspect=innerWidth/innerHeight;
+ const aspect=Math.max(1,cv.clientWidth)/Math.max(1,cv.clientHeight);
  return O.scale*(exterior?Math.max(2.06,2.9/aspect):Math.max(innerHeight<560?3.54:3.01,2.97/aspect))
 }
 function paint(){

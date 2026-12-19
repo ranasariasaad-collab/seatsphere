@@ -150,10 +150,24 @@ function offlinePass(t){
 
 function fanHome(){
  document.body.classList.add('discover');
- $('#stage').innerHTML='<small>STADIUM EVENTS</small><h1>Pick your<br><em>matchday.</em></h1><a href="/">Explore stadiums in 3D ↗</a>';
+ $('#stage').innerHTML='<div class="spotCopy"><small>ON THE CALENDAR</small><h1>Find your event</h1><a href="/">Explore stadiums in 3D ↗</a></div>';
+ function spotlight(x){
+  if(!x)return;
+  const el=$('#stage');
+  if(el.dataset.feature===x.id)return;
+  el.dataset.feature=x.id;
+  el.innerHTML=`<img class="spotImage" src="/venues/${encodeURIComponent(x.stadium)}.webp" alt=""><div class="spotCopy"><small>NEXT UP · ${esc(x.category)}</small><h1>${esc(x.title)}</h1><p>${esc(x.venue)} · ${esc(x.city)}</p><p>${eventDate(x.date)} · ${esc(x.time)} IST</p><div class="spotActions"><a href="?id=${x.id}">View event →</a><a href="/?room=${x.id}">Explore in 3D ↗</a></div></div>`
+ }
  const venues=[['wembley-stadium','Wembley Stadium','London'],['eden-gardens','Eden Gardens','Kolkata'],['santiago-bernabeu','Santiago Bernabéu','Madrid']];
  const recent=Object.entries(saved()).reverse().filter(([k])=>/^[a-f0-9]{32}$/.test(k)).map(([k,v])=>'<article><h2>'+(localStorage['fav'+k]?'★ ':'')+esc(v)+'</h2><div class="row"><a class="btn" href="?id='+k+'">Open event</a><a class="btn" href="?id='+k+'&tab=Inbox">My tickets</a></div></article>').join('');
- $('#panel').innerHTML=`<div class="eventSearch"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="searchEvents" type="search" aria-label="Search events" placeholder="Search match, venue or city"><select id="sportFilter" aria-label="Event category"><option value="">All categories</option></select></div><div class="fixtureFilters" aria-label="Fixture filters"><button data-kind="all" aria-pressed="true">All events</button><button data-kind="ipl" aria-pressed="false">IPL</button><button data-kind="playoffs" aria-pressed="false">Playoffs</button><button data-kind="weekend" aria-pressed="false">Weekend</button><button data-kind="available" aria-pressed="false">Available</button></div><div class="eventHeading"><div><h2>Upcoming events</h2><span id="summary" role="status">Loading events...</span></div><button id="refreshEvents">Refresh</button></div><div class="cards" id="upcoming"></div>${recent?'<h2>Recently opened</h2><div class="cards">'+recent+'</div>':''}<h2>Explore stadiums</h2><div class="venues">${venues.map(([id,name,city])=>'<a href="/?s='+id+'"><img src="/venues/'+id+'.webp" alt=""><i>3D ↗</i><b>'+name+'</b><small>'+city+'</small></a>').join('')}</div>`;
+ $('#panel').innerHTML=`<div class="catalogTitle"><h2>Explore events</h2><div class="viewSwitch"><button type="button" aria-pressed="true" id="cardsView">Grid</button><button type="button" aria-pressed="false" id="rowsView">List</button></div></div><div class="eventSearch"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="searchEvents" type="search" aria-label="Search events" placeholder="Search match, venue or city"><select id="sportFilter" aria-label="Event category"><option value="">All categories</option></select></div><div class="fixtureFilters" aria-label="Fixture filters"><button data-kind="all" aria-pressed="true">All events</button><button data-kind="ipl" aria-pressed="false">IPL</button><button data-kind="playoffs" aria-pressed="false">Playoffs</button><button data-kind="weekend" aria-pressed="false">Weekend</button><button data-kind="available" aria-pressed="false">Available</button></div><div class="eventHeading"><div><h2>Upcoming events</h2><span id="summary" role="status">Loading events...</span></div><button id="refreshEvents">Refresh</button></div><div class="cards" id="upcoming"></div>${recent?'<h2>Recently opened</h2><div class="cards">'+recent+'</div>':''}<h2>Explore stadiums</h2><div class="venues">${venues.map(([id,name,city])=>'<a href="/?s='+id+'"><img src="/venues/'+id+'.webp" alt=""><i>3D ↗</i><b>'+name+'</b><small>'+city+'</small></a>').join('')}</div>`;
+ const layout=list=>{
+  $('#upcoming').classList.toggle('listMode',list);
+  $('#cardsView').setAttribute('aria-pressed',String(!list));
+  $('#rowsView').setAttribute('aria-pressed',String(list))
+ };
+ $('#cardsView').onclick=()=>layout(false);
+ $('#rowsView').onclick=()=>layout(true);
  const query=$('#searchEvents'),filter=$('#sportFilter');
  let events=[],pending=false,kind='all';
  function fixtureFilter(x){
@@ -182,7 +196,7 @@ function fanHome(){
    const r=await fetch('/api/events');if(!r.ok)throw Error();
    const fresh=await r.json();
    if(!events.length||JSON.stringify(events)!==JSON.stringify(fresh)){
-    events=fresh;const value=filter.value;
+    events=fresh;spotlight(events[0]);const value=filter.value;
     filter.replaceChildren(new Option('All categories',''),...[...new Set(events.map(x=>x.category))].map(x=>new Option(x,x)));
     if(events.some(x=>x.category===value))filter.value=value;
    }
@@ -221,6 +235,9 @@ async function ownerRequest(path,body={}){
 async function websiteOrders(cancel){
  const orders=await ownerRequest('orders',cancel?{cancel}:{});
  const region=$('#orders');if(!region)return;
+ const active=orders.filter(o=>o.active);
+ $('#activeCount').textContent=active.length;
+ $('#seatCount').textContent=active.reduce((sum,o)=>sum+o.seats.length,0);
  region.innerHTML='<div class="row spread"><h2>Website bookings</h2>'+btn('reloadOrders','Refresh')+'</div><p>Bookings from the main stadium map. Open an event above for its attendee register.</p><input type="search" placeholder="Search name, venue, date or booking ID" aria-label="Search website bookings"><div id="orderResults"></div>';
  const search=region.querySelector('input');
  const draw=()=>{
@@ -262,10 +279,11 @@ function venuePicker(list,group,f){
 
 async function home(){
  if(!studio)return fanHome();
+ document.body.classList.add('organizerHome');
  const owned=await api('owned');
- $('#stage').innerHTML='<small>SEATZO  /  ORGANIZER</small><h1>Event management</h1><p>Published events appear on the homepage. All times are in IST.</p><a href="/">Explore all stadiums ↗</a>';
+ $('#stage').innerHTML='<small>ORGANIZER</small><h1>Event management</h1><div class="overview"><div><span>Events</span><strong>'+Object.keys(owned).length+'</strong></div><div><span>Active website bookings</span><strong id="activeCount">—</strong></div><div><span>Reserved website seats</span><strong id="seatCount">—</strong></div></div>';
  const list=await(await fetch('/api/stadiums')).json();const group=x=>categories().find(r=>r[0].toLowerCase()===x.name.toLowerCase())?.[1]||x.sport;
- $('#panel').innerHTML=`<div class="opLinks"><a href="#createBox">Create event</a><a href="#eventLibrary">Events <b>${Object.keys(owned).length}</b></a><a href="#orders">Bookings</a><a href="#senderSettings">Ticket email</a></div><div class="cols workspace"><article id="createBox"><h2>Create event</h2>${form('create','<span style="color:var(--dim);font-size:14px">VENUE</span><input type="hidden" name="stadium"><button type="button" aria-haspopup="dialog" id="venueButton"></button>'+input('category','Event category','','text','required maxlength=60')+details(),'Create & publish')}</article><article id="eventLibrary"><h2>All events</h2><input id="filterLibrary" type="search" placeholder="Search by team or event" aria-label="Search admin events"><small id="libraryCount" role="status"></small><div class="libraryRows">${Object.entries(owned).map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}</div><small>Bookings close at start time. Tickets archive after seven days.</small></article></div>`
+ $('#panel').innerHTML=`<div class="opLinks"><button data-section="eventLibrary">All events</button><button data-section="createBox">Create event</button><button data-section="orders">Bookings</button><button data-section="senderSettings">Ticket email</button></div><div class="cols workspace"><article id="createBox"><h2>Create event</h2>${form('create','<span style="color:var(--dim);font-size:14px">VENUE</span><input type="hidden" name="stadium"><button type="button" aria-haspopup="dialog" id="venueButton"></button>'+input('category','Event category','','text','required maxlength=60')+details(),'Create & publish')}</article><article id="eventLibrary"><h2>All events</h2><input id="filterLibrary" type="search" placeholder="Search by team or event" aria-label="Search admin events"><small id="libraryCount" role="status"></small><div class="libraryRows">${Object.entries(owned).map(([k,v])=>`<div class="row"><a class="btn" href="?id=${esc(k)}">${localStorage['fav'+k]?'★ ':''}${esc(v)} →</a></div>`).join('')||'<small>No events yet.</small>'}</div><small>Bookings close at start time. Tickets archive after seven days.</small></article></div>`
  const f=$('form').elements;
  const filterLibrary=$('#filterLibrary');
  filterLibrary.oninput=()=>{
@@ -277,7 +295,18 @@ async function home(){
   $('#libraryCount').textContent=count?count+' event'+(count===1?'':'s'):'No matching events'
  };
  filterLibrary.oninput();
- venuePicker(list,group,f);const orders=document.createElement('article');orders.id='orders';orders.style.marginTop='16px';$('#panel').append(orders);websiteOrders().catch(err=>note(err.message));const sender=document.createElement('article');sender.id='senderSettings';orders.before(sender);senderSettings().catch(err=>note(err.message))
+ venuePicker(list,group,f);const orders=document.createElement('article');orders.id='orders';orders.style.marginTop='16px';$('#panel').append(orders);websiteOrders().catch(err=>note(err.message));const sender=document.createElement('article');sender.id='senderSettings';orders.before(sender);senderSettings().catch(err=>note(err.message));
+ const sections=document.querySelectorAll('.opLinks button');
+ function showSection(selected){
+  for(const button of sections){
+   const current=button===selected;
+   button.setAttribute('aria-pressed',String(current));
+   document.getElementById(button.dataset.section).hidden=!current
+  }
+  $('.workspace').hidden=!['eventLibrary','createBox'].includes(selected.dataset.section)
+ }
+ for(const button of sections)button.onclick=()=>showSection(button);
+ showSection(sections[0])
 }
 const busy=()=>new Set([...e.held,...e.blocked,...e.sold]);
 // Public booking view. Reuse the existing seat picker and reservation actions.
@@ -569,6 +598,7 @@ function live(){
 }
 function render(){
  stop();
+ if(studio)document.body.classList.add('organizerEvent');
  const tabs=studio?['Dashboard','Manage','Sheets','Gate','Book','Inbox']:gateMode?['Gate']:['Book','Inbox'];
  if(e.archived&&!studio&&!gateMode)tab='Inbox';
  if(!tabs.includes(tab)&&(tab!=='Checkout'||!e.own||gateMode))tab=tabs[0];
